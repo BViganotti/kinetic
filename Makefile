@@ -1,7 +1,7 @@
 SHELL := /bin/sh
 CARGO ?= cargo
 
-.PHONY: all build release test acceptance e2e fuzz bench studio fmt check clean coverage
+.PHONY: all build release test acceptance e2e fuzz bench studio fmt check clean coverage policy
 
 all: test
 
@@ -40,3 +40,6 @@ clean:
 
 coverage:
 	./scripts/coverage.sh
+
+policy:
+	./scripts/check_policy.sh
