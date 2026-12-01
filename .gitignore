@@ -4,3 +4,9 @@
 *.pdb
 .DS_Store
 *.swp
+
+/coverage/
+*.profraw
+*.profdata
+node_modules/
+test-results/
