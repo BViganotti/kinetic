@@ -1,7 +1,9 @@
 //! Local browser Studio for Kinetic.
 
 pub mod http;
+pub mod jobs;
 pub mod json_util;
 pub mod scene;
 
+pub use jobs::{JobSnapshot, JobState, JobStore};
 pub use scene::{GoalSpec, ObstacleSpec, PlannerKind, PlannerSpec, Scenario, SceneError, SceneSpec};
