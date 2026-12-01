@@ -364,8 +364,8 @@ fn densify(
     resolution: f64,
     periodic: &[bool],
 ) -> Result<Vec<Vec<f64>>, PlanError> {
-    if path.len() < 2 {
-        return Err(PlanError::new("a trajectory needs at least two path points"));
+    if path.is_empty() {
+        return Err(PlanError::new("a trajectory needs at least one path point"));
     }
     let mut knots: Vec<Vec<f64>> = Vec::new();
     knots.push(path[0].clone());
@@ -410,8 +410,8 @@ pub fn time_parameterize(
     options: TimeOptions,
 ) -> Result<Trajectory, PlanError> {
     let options = options.sanitized();
-    if path.len() < 2 {
-        return Err(PlanError::new("a trajectory needs at least two path points"));
+    if path.is_empty() {
+        return Err(PlanError::new("a trajectory needs at least one path point"));
     }
     if path.iter().any(|q| {
         q.len() != robot.dof() || q.iter().any(|value| !value.is_finite())
@@ -423,6 +423,36 @@ pub fn time_parameterize(
     let mut periodic = Vec::with_capacity(robot.dof());
     for index in 0..robot.dof() {
         periodic.push(robot.is_periodic(index));
+    }
+    let stationary = path.windows(2).all(|window| {
+        distance(&window[0], &window[1], &periodic) <= 1e-12
+    });
+    if stationary {
+        let mut zero = vec![0.0; robot.dof()];
+        for (index, point) in path[0].iter().enumerate() {
+            if index < zero.len() {
+                zero[index] = *point;
+            }
+        }
+        let samples = vec![
+            TrajectorySample {
+                time: 0.0,
+                position: zero.clone(),
+                velocity: vec![0.0; robot.dof()],
+            },
+            TrajectorySample {
+                time: 0.001,
+                position: zero,
+                velocity: vec![0.0; robot.dof()],
+            },
+        ];
+        return Ok(Trajectory {
+            samples,
+            duration: 0.001,
+            dof: robot.dof(),
+            limits: robot.limits().to_vec(),
+            periodic,
+        });
     }
     // Unwrap periodic variables into one continuous branch. The trajectory is a
     // physical motion; consumers can wrap positions for display. This avoids
@@ -727,7 +757,10 @@ mod tests {
     fn malformed_paths_are_rejected() {
         let robot = robots::arm6();
         assert!(time_parameterize(&robot, &[], TimeOptions::default()).is_err());
-        assert!(time_parameterize(&robot, &[robot.home()], TimeOptions::default()).is_err());
+        let stationary = time_parameterize(&robot, &[robot.home()], TimeOptions::default())
+            .expect("stationary path");
+        assert!(stationary.validate().valid);
+        assert_eq!(stationary.start_position(), stationary.end_position());
         assert!(time_parameterize(
             &robot,
             &[vec![0.0; 3], robot.home()],
@@ -738,12 +771,13 @@ mod tests {
         bad[2] = f64::NAN;
         assert!(time_parameterize(&robot, &[robot.home(), bad], TimeOptions::default()).is_err());
         let same = robot.home();
-        assert!(time_parameterize(
+        let stationary = time_parameterize(
             &robot,
             &[same.clone(), same],
-            TimeOptions::default()
+            TimeOptions::default(),
         )
-        .is_err());
+        .expect("stationary path");
+        assert!(stationary.validate().valid);
     }
 
     #[test]
