@@ -1,7 +1,7 @@
 SHELL := /bin/sh
 CARGO ?= cargo
 
-.PHONY: all build release test acceptance fuzz bench studio fmt check clean coverage
+.PHONY: all build release test acceptance e2e fuzz bench studio fmt check clean coverage
 
 all: test
 
@@ -15,7 +15,10 @@ test:
 	$(CARGO) test --workspace
 
 acceptance:
-	$(CARGO) test --workspace --test acceptance --release -- --nocapture
+	$(CARGO) test --release -p kinetic --tests -- --nocapture
+
+e2e:
+	./scripts/e2e.sh
 
 fuzz:
 	$(CARGO) run --release -p kinetic-fuzz
