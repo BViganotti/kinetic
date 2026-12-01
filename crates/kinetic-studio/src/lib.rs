@@ -1,5 +1,6 @@
 //! Local browser Studio for Kinetic.
 
+pub mod api;
 pub mod http;
 pub mod jobs;
 pub mod json_util;

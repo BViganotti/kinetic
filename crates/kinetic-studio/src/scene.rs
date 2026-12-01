@@ -173,6 +173,25 @@ impl PlannerSpec {
             final_validation_resolution: 0.02,
         }
     }
+
+    pub fn to_value(&self) -> Json {
+        Json::object(vec![
+            ("kind".into(), Json::from(self.kind.name())),
+            ("seed".into(), Json::from(self.seed)),
+            ("max_iterations".into(), Json::from(self.max_iterations)),
+            ("max_nodes".into(), Json::from(self.max_nodes)),
+            ("step_size".into(), Json::number(self.step_size)),
+            ("goal_bias".into(), Json::number(self.goal_bias)),
+            ("goal_connect_radius".into(), Json::number(self.goal_connect_radius)),
+            ("samples".into(), Json::from(self.samples)),
+            ("neighbors".into(), Json::from(self.neighbors)),
+            ("rewire_radius".into(), Json::number(self.rewire_radius)),
+            ("extra_iterations".into(), Json::from(self.extra_iterations)),
+            ("smooth_iterations".into(), Json::from(self.smooth_iterations)),
+            ("velocity_fraction".into(), Json::number(self.velocity_fraction)),
+            ("acceleration_fraction".into(), Json::number(self.acceleration_fraction)),
+        ])
+    }
 }
 
 /// A complete editable scene.
@@ -404,23 +423,6 @@ impl SceneSpec {
     }
 
     pub fn to_value(&self) -> Json {
-        let mut planner = vec![
-            ("kind".into(), Json::from(self.planner.kind.name())),
-            ("seed".into(), Json::from(self.planner.seed)),
-            ("max_iterations".into(), Json::from(self.planner.max_iterations)),
-            ("max_nodes".into(), Json::from(self.planner.max_nodes)),
-            ("step_size".into(), Json::number(self.planner.step_size)),
-            ("goal_bias".into(), Json::number(self.planner.goal_bias)),
-            ("goal_connect_radius".into(), Json::number(self.planner.goal_connect_radius)),
-            ("samples".into(), Json::from(self.planner.samples)),
-            ("neighbors".into(), Json::from(self.planner.neighbors)),
-            ("rewire_radius".into(), Json::number(self.planner.rewire_radius)),
-            ("extra_iterations".into(), Json::from(self.planner.extra_iterations)),
-            ("smooth_iterations".into(), Json::from(self.planner.smooth_iterations)),
-            ("velocity_fraction".into(), Json::number(self.planner.velocity_fraction)),
-            ("acceleration_fraction".into(), Json::number(self.planner.acceleration_fraction)),
-        ];
-        planner.shrink_to_fit();
         let mut entries = vec![
             ("name".into(), Json::from(self.name.as_str())),
             ("robot".into(), Json::from(self.robot.as_str())),
@@ -429,7 +431,7 @@ impl SceneSpec {
                 "obstacles".into(),
                 Json::array(self.obstacles.iter().map(ObstacleSpec::to_value).collect()),
             ),
-            ("planner".into(), Json::object(planner)),
+            ("planner".into(), self.planner.to_value()),
         ];
         match &self.goal {
             GoalSpec::Joints(q) => entries.push((
@@ -622,7 +624,7 @@ fn quaternion(value: Option<&Json>, name: &str) -> Result<Quat, SceneError> {
         .ok_or_else(|| SceneError::new(format!("{} is degenerate", name)))
 }
 
-fn parse_pose(value: &Json, name: &str) -> Result<Pose, SceneError> {
+pub(crate) fn parse_pose(value: &Json, name: &str) -> Result<Pose, SceneError> {
     if !matches!(value, Json::Object(_)) {
         return Err(SceneError::new(format!("{} must be an object", name)));
     }
@@ -784,7 +786,7 @@ fn parse_shape(value: &Json, obstacle_name: &str) -> Result<Shape, SceneError> {
     }
 }
 
-fn shape_to_value(shape: &Shape) -> Json {
+pub(crate) fn shape_to_value(shape: &Shape) -> Json {
     match shape {
         Shape::Sphere { radius } => Json::object(vec![
             ("kind".into(), Json::from("sphere")),
