@@ -2,6 +2,7 @@
 
 pub mod error;
 pub mod planner;
+pub mod prm;
 pub mod grid;
 pub mod rrt;
 pub mod rrt_star;
@@ -11,6 +12,7 @@ pub use error::PlanError;
 pub use grid::GridSpace;
 pub use planner::{path_length, PlanResult, PlanStats};
 pub use rrt::{plan as plan_rrt, RrtOptions};
+pub use prm::{plan as plan_prm, PrmOptions};
 pub use rrt_star::{plan as plan_rrt_star, RrtStarOptions};
 pub use space::{
     CollisionSpace, MotionSpace, DEFAULT_EDGE_RESOLUTION, MAX_EDGE_SAMPLES,
