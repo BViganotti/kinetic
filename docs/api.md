@@ -169,3 +169,51 @@ worker count. It exposes no scene or credential data.
    state changes.
 4. A successful result populates the path, playback samples, diagnostics and
    software snapshot.
+
+## Task endpoints
+
+Tasks compose IK, planning, smoothing and time parameterization in one job.
+They use the same job table, SSE events and concurrency limits as `/api/plan`.
+The request body may include `"scene"` to validate and store a scene first, and
+may include `"q"` to override the start configuration.
+
+### `POST /api/task/reach`
+
+```json
+{
+  "target": { "position": [0.4, 0.1, 1.1], "orientation": [1, 0, 0, 0] },
+  "q": [0, 0.4, -0.7, 0, 0.5, 0]
+}
+```
+
+Returns `{ "job_id": n, "kind": "reach", "state": "queued" }`. The result
+contains `stages`, `path`, `trajectory`, `validation`, `success` and `message`.
+An IK failure or collision at a stage is reported as `success: false` with the
+stage residuals; it is not silently retargeted.
+
+### `POST /api/task/pick_place`
+
+```json
+{
+  "object": [0.45, 0.15, 1.0],
+  "place": [0.55, -0.2, 1.0]
+}
+```
+
+Builds approach/grasp/lift/transfer/place/retreat stages with a downward tool
+orientation, solves IK at each, plans between configurations and validates the
+stitched trajectory.
+
+### `POST /api/task/follow`
+
+```json
+{
+  "waypoints": [
+    { "position": [0.3, 0.1, 1.1], "orientation": [1, 0, 0, 0] },
+    { "position": [0.4, -0.1, 1.0], "orientation": [1, 0, 0, 0] }
+  ]
+}
+```
+
+Solves IK along the waypoints and plans each inter-waypoint segment. At most 32
+waypoints are accepted.
