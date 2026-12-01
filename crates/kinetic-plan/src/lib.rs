@@ -8,10 +8,15 @@ pub mod rrt;
 pub mod rrt_star;
 pub mod smooth;
 pub mod space;
+pub mod trajectory;
 
 pub use error::PlanError;
 pub use grid::GridSpace;
 pub use planner::{path_length, PlanResult, PlanStats};
+pub use trajectory::{
+    time_parameterize, validate_trajectory, TimeOptions, Trajectory, TrajectorySample,
+    TrajectoryValidation, MAX_TRAJECTORY_SAMPLES,
+};
 pub use smooth::{blend_path, shortcut_path, smooth_path, SmoothOptions, SmoothResult};
 pub use rrt::{plan as plan_rrt, RrtOptions};
 pub use prm::{plan as plan_prm, PrmOptions};
