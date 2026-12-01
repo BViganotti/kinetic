@@ -1,0 +1,2 @@
+//! Motion planning for Kinetic.
+

@@ -1,0 +1,18 @@
+[package]
+name = "kinetic-bench"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Deterministic microbenchmarks for Kinetic"
+
+[dependencies]
+kinetic-json.workspace = true
+kinetic-model.workspace = true
+kinetic-kinematics.workspace = true
+kinetic-collision.workspace = true
+kinetic-plan.workspace = true
+kinetic-studio.workspace = true
+
+[[bin]]
+name = "kinetic-bench"
+path = "src/main.rs"

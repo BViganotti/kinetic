@@ -1,0 +1,11 @@
+[package]
+name = "kinetic-plan"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Sampling-based motion planning and time parameterization"
+
+[dependencies]
+kinetic-model.workspace = true
+kinetic-kinematics.workspace = true
+kinetic-collision.workspace = true

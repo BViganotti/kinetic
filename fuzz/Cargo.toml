@@ -1,0 +1,19 @@
+[package]
+name = "kinetic-fuzz"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Bounded malformation fuzzing for Kinetic scene and API parsing"
+
+[dependencies]
+kinetic-json.workspace = true
+kinetic-model.workspace = true
+kinetic-studio.workspace = true
+
+[lib]
+name = "kinetic_fuzz"
+path = "src/lib.rs"
+
+[[bin]]
+name = "kinetic-fuzz"
+path = "src/main.rs"

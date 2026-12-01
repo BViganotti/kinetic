@@ -1,0 +1,13 @@
+[package]
+name = "kinetic-studio"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Loopback HTTP/SSE Studio server for Kinetic"
+
+[dependencies]
+kinetic-json.workspace = true
+kinetic-model.workspace = true
+kinetic-kinematics.workspace = true
+kinetic-collision.workspace = true
+kinetic-plan.workspace = true

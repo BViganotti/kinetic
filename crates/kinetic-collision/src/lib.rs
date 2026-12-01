@@ -1,0 +1,2 @@
+//! Collision detection for Kinetic.
+

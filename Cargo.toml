@@ -1,0 +1,52 @@
+[workspace]
+members = [
+    "crates/kinetic-json",
+    "crates/kinetic-model",
+    "crates/kinetic-kinematics",
+    "crates/kinetic-collision",
+    "crates/kinetic-plan",
+    "crates/kinetic-studio",
+    "bench",
+    "fuzz",
+]
+resolver = "2"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+authors = ["Kinetic contributors"]
+repository = "https://github.com/BViganotti/kinetic"
+
+[workspace.dependencies]
+kinetic-json = { path = "crates/kinetic-json" }
+kinetic-model = { path = "crates/kinetic-model" }
+kinetic-kinematics = { path = "crates/kinetic-kinematics" }
+kinetic-collision = { path = "crates/kinetic-collision" }
+kinetic-plan = { path = "crates/kinetic-plan" }
+kinetic-studio = { path = "crates/kinetic-studio" }
+
+[package]
+name = "kinetic"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Local browser workbench for robot arm and mobile-base motion planning"
+default-run = "kinetic"
+
+[[bin]]
+name = "kinetic"
+path = "src/main.rs"
+
+[dependencies]
+kinetic-json.workspace = true
+kinetic-model.workspace = true
+kinetic-kinematics.workspace = true
+kinetic-collision.workspace = true
+kinetic-plan.workspace = true
+kinetic-studio.workspace = true
+
+[dev-dependencies]
+kinetic-fuzz = { path = "fuzz" }

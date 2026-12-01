@@ -1,0 +1,9 @@
+[package]
+name = "kinetic-collision"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Broadphase, narrowphase and distance queries for Kinetic"
+
+[dependencies]
+kinetic-model.workspace = true

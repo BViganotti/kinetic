@@ -1,0 +1,9 @@
+[package]
+name = "kinetic-model"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Robot, joint, geometry and scene model for Kinetic"
+
+[dependencies]
+kinetic-json.workspace = true

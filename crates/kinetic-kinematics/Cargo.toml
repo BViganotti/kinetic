@@ -1,0 +1,9 @@
+[package]
+name = "kinetic-kinematics"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Forward, inverse and differential kinematics for Kinetic"
+
+[dependencies]
+kinetic-model.workspace = true
