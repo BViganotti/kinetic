@@ -1,0 +1,20 @@
+{}
+[]
+null
+"robot"
+{"robot":"arm6"
+{"robot":"arm6",}
+{"robot":"arm6","q":[0,0,0,0,0,0],"q":[0,0,0,0,0,0]}
+{"robot":"arm6","q":[0,0,0,0,0,0,0]}
+{"robot":"arm6","q":[0,0,0,0,0,0],"goal_q":[0,0,0,0,0,0],"goal_pose":{}}
+{"robot":"arm6","obstacles":[{"shape":{"kind":"sphere","radius":-1}}]}
+{"robot":"arm6","obstacles":[{"shape":{"kind":"mesh","vertices":[],"triangles":[]}}]}
+{"robot":"arm6","planner":{"kind":"rrt","seed":-1}}
+{"robot":"arm6","planner":{"kind":"rrt","step_size":0}}
+{"robot":"arm6","q":[0,0,0,0,0,0],"goal_q":[0,99,0,0,0,0]}
+{"robot":"arm6","q":[0,0,0,0,0,0],"obstacles":[{"name":"a","shape":{"kind":"sphere","radius":0.1}},{"name":"a","shape":{"kind":"sphere","radius":0.1}}]}
+{"robot":"arm6","q":[0,0,0,0,0,0],"obstacles":[{"name":"a","shape":{"kind":"capsule","radius":0.1}}]}
+{"robot":"arm6","q":[0,0,0,0,0,0],"planner":{"kind":"prm","samples":0}}
+{"robot":"mobile","q":[0,0,0,0,0,0],"goal_q":[0,0,0,0,0,0],"planner":{"kind":"rrt_star","goal_bias":2}}
+{"robot":"arm6","q":[0,0,0,0,0,0],"obstacles":[]} trailing
+{"robot":"arm6","q":[0,0,0,0,0,0],"goal_q":[0,0,0,0,0,0]}/*comment*/
