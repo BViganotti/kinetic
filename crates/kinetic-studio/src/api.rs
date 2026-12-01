@@ -13,7 +13,7 @@ use kinetic_model::robot::{JointKind, Robot};
 use kinetic_model::robots::{default_config, BUILTIN_ROBOTS};
 use kinetic_plan::pipeline::PipelineResult;
 use kinetic_plan::trajectory::Trajectory;
-use kinetic_plan::PlanResult;
+use kinetic_plan::{PlanResult, TaskResult};
 
 /// Maximum path waypoints serialized to the browser.
 pub const MAX_API_PATH_POINTS: usize = 3_000;
@@ -546,6 +546,116 @@ pub fn downsample_indices(total: usize, maximum: usize) -> (Vec<usize>, bool) {
         indices.push(total - 1);
     }
     (indices, true)
+}
+
+pub fn task_result_json(kind: &str, result: &TaskResult) -> Json {
+    let stages: Vec<Json> = result
+        .stages
+        .iter()
+        .map(|stage| {
+            object(vec![
+                ("name", Json::from(stage.name.as_str())),
+                ("pose", pose_json(stage.pose)),
+                ("q", array_f64(&stage.q)),
+                ("reached", Json::Bool(stage.reached)),
+                ("position_error", Json::number(stage.position_error)),
+                ("orientation_error", Json::number(stage.orientation_error)),
+            ])
+        })
+        .collect();
+    let (path, downsampled) = downsample_path(&result.path, MAX_API_PATH_POINTS);
+    let mut entries = vec![
+        ("kind", Json::from(kind)),
+        ("success", Json::Bool(result.success)),
+        ("message", Json::from(result.message.as_str())),
+        ("stages", Json::array(stages)),
+        ("path", Json::array(path.iter().map(|q| array_f64(q)).collect())),
+        ("path_downsampled", Json::Bool(downsampled)),
+        ("path_valid", Json::Bool(result.success)),
+    ];
+    if let Some(trajectory) = &result.trajectory {
+        entries.push(("trajectory", trajectory_json(trajectory)));
+    }
+    if let Some(validation) = &result.validation {
+        entries.push((
+            "validation",
+            object(vec![
+                ("valid", Json::Bool(validation.valid)),
+                ("max_velocity_ratio", Json::number(validation.max_velocity_ratio)),
+                ("max_acceleration_ratio", Json::number(validation.max_acceleration_ratio)),
+                ("max_position_jump", Json::number(validation.max_position_jump)),
+                (
+                    "violations",
+                    Json::array(
+                        validation
+                            .violations
+                            .iter()
+                            .map(|message| Json::from(message.as_str()))
+                            .collect(),
+                    ),
+                ),
+            ]),
+        ));
+    }
+    object(entries)
+}
+
+pub fn parse_reach_request(body: &str) -> Result<(Pose, Option<Vec<f64>>), String> {
+    let value = kinetic_json::parse(body).map_err(|error| error.to_string())?;
+    let target = value
+        .get("target")
+        .ok_or_else(|| "reach request needs a target".to_owned())?;
+    let target = parse_pose(target, "target").map_err(|error: SceneError| error.message)?;
+    let start = if value.get("q").is_some() {
+        Some(parse_q_value(&value, "q")?)
+    } else {
+        None
+    };
+    Ok((target, start))
+}
+
+pub fn parse_pick_place_request(body: &str) -> Result<(Vec3, Vec3, Option<Vec<f64>>), String> {
+    let value = kinetic_json::parse(body).map_err(|error| error.to_string())?;
+    let object = parse_point(
+        value
+            .get("object")
+            .ok_or_else(|| "pick/place request needs object coordinates".to_owned())?,
+    )?;
+    let place = parse_point(
+        value
+            .get("place")
+            .ok_or_else(|| "pick/place request needs place coordinates".to_owned())?,
+    )?;
+    let start = if value.get("q").is_some() {
+        Some(parse_q_value(&value, "q")?)
+    } else {
+        None
+    };
+    Ok((object, place, start))
+}
+
+pub fn parse_follow_request(body: &str) -> Result<(Vec<Pose>, Option<Vec<f64>>), String> {
+    let value = kinetic_json::parse(body).map_err(|error| error.to_string())?;
+    let waypoints = value
+        .get("waypoints")
+        .and_then(Json::as_array)
+        .ok_or_else(|| "follow request needs waypoints".to_owned())?;
+    if waypoints.is_empty() || waypoints.len() > 32 {
+        return Err("follow request needs between 1 and 32 waypoints".to_owned());
+    }
+    let mut parsed = Vec::with_capacity(waypoints.len());
+    for (index, waypoint) in waypoints.iter().enumerate() {
+        parsed.push(
+            parse_pose(waypoint, &format!("waypoint {}", index))
+                .map_err(|error: SceneError| error.message)?,
+        );
+    }
+    let start = if value.get("q").is_some() {
+        Some(parse_q_value(&value, "q")?)
+    } else {
+        None
+    };
+    Ok((parsed, start))
 }
 
 pub fn scene_text(scenario: &Scenario) -> String {
