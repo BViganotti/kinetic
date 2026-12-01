@@ -8,6 +8,7 @@ use crate::scene::{GoalSpec, Scenario, SceneError, SceneSpec};
 use crate::sse::Broadcaster;
 use kinetic_json::{parse, to_string, Json};
 use kinetic_kinematics::{solve, IkOptions};
+use kinetic_plan::task::{follow_path, pick_place, reach, TaskOptions, TaskResult};
 use kinetic_plan::run_pipeline;
 use std::fmt;
 use std::hash::{BuildHasher, Hasher};
@@ -429,6 +430,12 @@ fn route(state: &Arc<ServerState>, token: &str, request: &Request) -> Response {
             }
             handle_plan(state, request)
         }
+        "/api/task/reach" | "/api/task/pick_place" | "/api/task/follow" => {
+            if *method != Method::Post {
+                return method_not_allowed("POST");
+            }
+            handle_task(state, request, path)
+        }
         "/api/render" => {
             if *method != Method::Post {
                 return method_not_allowed("POST");
@@ -661,6 +668,154 @@ fn handle_plan(state: &Arc<ServerState>, request: &Request) -> Response {
     let body = Json::object(vec![
         ("job_id".to_owned(), Json::from(job_id)),
         ("state".to_owned(), Json::from("queued")),
+    ]);
+    Response::json(202, to_string(&body))
+}
+
+fn task_options(scenario: &Scenario) -> TaskOptions {
+    let pipeline = scenario.pipeline_options();
+    TaskOptions {
+        ik: IkOptions {
+            seed: scenario.spec.planner.seed,
+            ..IkOptions::default()
+        },
+        smoothing: pipeline.smooth.clone(),
+        time: pipeline.time.clone(),
+        pipeline,
+        ..TaskOptions::default()
+    }
+}
+
+fn start_task(
+    state: &Arc<ServerState>,
+    kind: &'static str,
+    scenario: Scenario,
+    work: impl FnOnce(&mut kinetic_plan::CollisionSpace) -> TaskResult + Send + 'static,
+) -> Response {
+    spawn_job(state, kind, move || {
+        let mut space = scenario.space();
+        let result = work(&mut space);
+        to_string(&api::task_result_json(kind, &result))
+    })
+}
+
+fn handle_task(state: &Arc<ServerState>, request: &Request, path: &str) -> Response {
+    let body = match request.body_text() {
+        Ok(body) => body,
+        Err(error) => return Response::error(400, error.message),
+    };
+    let value = match parse(body) {
+        Ok(value) => value,
+        Err(error) => return Response::error(400, error.to_string()),
+    };
+    let scenario = match parse_optional_scene(state, &value) {
+        Ok(scenario) => scenario,
+        Err(message) => return Response::error(400, message),
+    };
+    let default_start = scenario.spec.q.clone();
+    let options = task_options(&scenario);
+    match path {
+        "/api/task/reach" => {
+            let (target, start) = match api::parse_reach_request(&body) {
+                Ok(parsed) => parsed,
+                Err(message) => return Response::error(400, message),
+            };
+            let start = start.unwrap_or(default_start);
+            if let Err(error) = scenario.robot.validate_config(&start) {
+                return Response::error(400, error.message);
+            }
+            let robot = scenario.robot.clone();
+            start_task(state, "reach", scenario, move |space| {
+                let _ = &robot;
+                reach(space, &start, target, options)
+            })
+        }
+        "/api/task/pick_place" => {
+            let (object, place, start) = match api::parse_pick_place_request(&body) {
+                Ok(parsed) => parsed,
+                Err(message) => return Response::error(400, message),
+            };
+            let start = start.unwrap_or(default_start);
+            if let Err(error) = scenario.robot.validate_config(&start) {
+                return Response::error(400, error.message);
+            }
+            start_task(state, "pick_place", scenario, move |space| {
+                pick_place(space, &start, object, place, options)
+            })
+        }
+        "/api/task/follow" => {
+            let (waypoints, start) = match api::parse_follow_request(&body) {
+                Ok(parsed) => parsed,
+                Err(message) => return Response::error(400, message),
+            };
+            let start = start.unwrap_or(default_start);
+            if let Err(error) = scenario.robot.validate_config(&start) {
+                return Response::error(400, error.message);
+            }
+            start_task(state, "follow", scenario, move |space| {
+                follow_path(space, &start, &waypoints, options)
+            })
+        }
+        _ => Response::error(404, "unknown task"),
+    }
+}
+
+fn spawn_job(
+    state: &Arc<ServerState>,
+    kind: &'static str,
+    work: impl FnOnce() -> String + Send + 'static,
+) -> Response {
+    let active = state.workers.fetch_add(1, Ordering::SeqCst) + 1;
+    if active > MAX_PLAN_WORKERS {
+        state.workers.fetch_sub(1, Ordering::SeqCst);
+        return Response::error(429, "too many concurrent jobs");
+    }
+    let job_id = match state.jobs.create(kind) {
+        Some(id) => id,
+        None => {
+            state.workers.fetch_sub(1, Ordering::SeqCst);
+            return Response::error(429, "job table is full");
+        }
+    };
+    let jobs = state.jobs.clone();
+    let bus = state.bus.clone();
+    let workers = state.workers.clone();
+    let started = thread::Builder::new()
+        .name(format!("kinetic-{}-{}", kind, job_id))
+        .spawn(move || {
+            jobs.start(job_id);
+            bus.publish(
+                "job",
+                format!("{{\"id\":{},\"state\":\"running\"}}", job_id),
+            );
+            let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(work));
+            match outcome {
+                Ok(payload) => {
+                    jobs.succeed(job_id, payload);
+                    bus.publish(
+                        "job",
+                        format!("{{\"id\":{},\"state\":\"done\"}}", job_id),
+                    );
+                }
+                Err(_) => {
+                    jobs.fail(job_id, "task worker panicked");
+                    bus.publish(
+                        "job",
+                        format!("{{\"id\":{},\"state\":\"failed\"}}", job_id),
+                    );
+                }
+            }
+            workers.fetch_sub(1, Ordering::SeqCst);
+        });
+    if started.is_err() {
+        state.jobs.fail(job_id, "could not spawn task thread");
+        state.workers.fetch_sub(1, Ordering::SeqCst);
+        return Response::error(500, "could not spawn task thread");
+    }
+    let body = Json::object(vec![
+        ("job_id".to_owned(), Json::from(job_id)),
+        ("state".to_owned(), Json::from("queued")),
+        ("kind".to_owned(), Json::from(kind)),
     ]);
     Response::json(202, to_string(&body))
 }
@@ -918,6 +1073,54 @@ mod tests {
                 break;
             }
             assert!(Instant::now() < deadline, "job did not finish");
+            thread::sleep(Duration::from_millis(50));
+        }
+    }
+
+    #[test]
+    fn reach_task_job_runs() {
+        let server = start_test_server();
+        let scenario = Scenario::default_arm().expect("scenario");
+        let goal = match &scenario.spec.goal {
+            GoalSpec::Joints(q) => q.clone(),
+            _ => scenario.spec.q.clone(),
+        };
+        let target = kinetic_kinematics::fk(&scenario.robot, &goal)
+            .expect("fk")
+            .ee_pose
+            .to_pose();
+        let body = Json::object(vec![(
+            "target".to_owned(),
+            crate::json_util::pose_json(target),
+        )]);
+        let (status, body) = post(
+            server.addr(),
+            "/api/task/reach",
+            server.token(),
+            &to_string(&body),
+        );
+        assert_eq!(status, 202, "{}", body);
+        let job = parse(&body).expect("json");
+        let id = job.get("job_id").and_then(Json::as_i64).expect("job id");
+        let deadline = Instant::now() + Duration::from_secs(30);
+        loop {
+            let (status, body) = get(
+                server.addr(),
+                &format!("/api/jobs/{}", id),
+                Some(server.token()),
+            );
+            assert_eq!(status, 200);
+            let value = parse(&body).expect("json");
+            let job_state = value.get("state").and_then(Json::as_str).unwrap_or("");
+            if job_state == "done" {
+                let result = value.get("result").expect("result");
+                assert_eq!(result.get("kind").and_then(Json::as_str), Some("reach"));
+                assert_eq!(result.get("success").and_then(Json::as_bool), Some(true));
+                assert!(result.get("stages").and_then(Json::as_array).is_some());
+                break;
+            }
+            assert_eq!(job_state, "running");
+            assert!(Instant::now() < deadline, "task did not finish");
             thread::sleep(Duration::from_millis(50));
         }
     }
