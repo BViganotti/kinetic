@@ -239,15 +239,15 @@ impl SceneSpec {
             obstacles: vec![
                 ObstacleSpec {
                     name: "bench".to_owned(),
-                    shape: Shape::box_shape(Vec3::new(0.5, 0.35, 0.25)),
-                    pose: Transform::from_translation(Vec3::new(2.4, 1.4, 0.25)),
+                    shape: Shape::box_shape(Vec3::new(0.45, 0.3, 0.22)),
+                    pose: Transform::from_translation(Vec3::new(2.3, 1.2, 0.22)),
                     velocity: Vec3::ZERO,
                 },
                 ObstacleSpec {
                     name: "cart".to_owned(),
-                    shape: Shape::capsule(0.2, 0.3),
-                    pose: Transform::from_translation(Vec3::new(0.8, -1.2, 0.5)),
-                    velocity: Vec3::new(0.0, 0.2, 0.0),
+                    shape: Shape::capsule(0.14, 0.22),
+                    pose: Transform::from_translation(Vec3::new(-0.9, -0.95, 0.36)),
+                    velocity: Vec3::new(0.0, 0.15, 0.0),
                 },
             ],
             planner: PlannerSpec::default(),

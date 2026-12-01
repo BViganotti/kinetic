@@ -750,6 +750,13 @@
       $("goal-y").value = p[1].toFixed(3);
       $("goal-z").value = p[2].toFixed(3);
     }
+    if (state.robot.name === "mobile") {
+      state.camera.target = [0.5, 0.25, 0.7];
+      state.camera.dist = 4.6;
+    } else {
+      state.camera.target = [0.0, 0.0, 0.8];
+      state.camera.dist = 3.8;
+    }
     populateJoints();
     renderObstacles();
     state.dirty = true;
