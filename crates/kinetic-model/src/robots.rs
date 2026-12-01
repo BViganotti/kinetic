@@ -237,7 +237,21 @@ pub fn mobile() -> Robot {
                 1.8,
                 4.2,
             ));
-            builder.end_effector(tool).build().expect("mobile is valid")
+            let tip = builder.add_link(
+                Link::new("tip")
+                    .with_collider(Collider::new(
+                        Shape::sphere(0.025),
+                        Transform::from_translation(Vec3::new(0.02, 0.0, 0.0)),
+                    ))
+                    .with_color([240, 190, 110]),
+            );
+            builder.add_joint(Joint::fixed(
+                "tool_mount",
+                tool,
+                tip,
+                Transform::from_translation(Vec3::new(0.3, 0.0, 0.0)),
+            ));
+            builder.end_effector(tip).build().expect("mobile is valid")
         })
         .clone()
 }
@@ -302,8 +316,8 @@ mod tests {
         let robot = mobile();
         assert_eq!(robot.dof(), 6);
         assert_eq!(robot.base_dof(), 3);
-        assert_eq!(robot.links.len(), 4);
-        assert_eq!(robot.joints.len(), 3);
+        assert_eq!(robot.links.len(), 5);
+        assert_eq!(robot.joints.len(), 4);
         assert_eq!(robot.joint_order().len(), 3);
         assert!(robot.is_periodic(2));
         assert!(robot.is_periodic(3));
