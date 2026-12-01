@@ -5,6 +5,7 @@ pub mod assets;
 pub mod http;
 pub mod jobs;
 pub mod json_util;
+pub mod png;
 pub mod scene;
 pub mod server;
 pub mod sse;
