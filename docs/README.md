@@ -15,6 +15,7 @@
 | [coverage.md](coverage.md) | LLVM coverage results and methodology |
 | [faq.md](faq.md) | Common planning, collision and product questions |
 | [glossary.md](glossary.md) | Workspace terminology |
+| [release-checklist.md](release-checklist.md) | Local release verification steps |
 | [commit-log.md](commit-log.md) | Development slice map and what each stage added |
 
 Externally visible gaps are in [`../LIMITATIONS.md`](../LIMITATIONS.md). Measured
