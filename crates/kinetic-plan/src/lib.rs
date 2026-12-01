@@ -9,6 +9,7 @@ pub mod rrt;
 pub mod rrt_star;
 pub mod smooth;
 pub mod space;
+pub mod task;
 pub mod trajectory;
 
 pub use error::PlanError;
@@ -17,6 +18,7 @@ pub use pipeline::{
     check_result, run as run_pipeline, PipelineOptions, PipelineResult, PlannerSelection,
 };
 pub use planner::{path_length, PlanResult, PlanStats};
+pub use task::{follow_path, pick_place, reach, TaskOptions, TaskResult, TaskStage};
 pub use trajectory::{
     time_parameterize, validate_trajectory, TimeOptions, Trajectory, TrajectorySample,
     TrajectoryValidation, MAX_TRAJECTORY_SAMPLES,
