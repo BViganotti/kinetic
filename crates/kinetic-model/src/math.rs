@@ -270,6 +270,179 @@ impl Neg for Vec2 {
     }
 }
 
+/// A 3x3 rotation matrix stored as three column vectors.
+///
+/// Only orthonormal matrices represent rotations. Helpers that build matrices
+/// from angles produce orthonormal values up to floating-point rounding.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Mat3 {
+    pub x: Vec3,
+    pub y: Vec3,
+    pub z: Vec3,
+}
+
+impl Mat3 {
+    pub const IDENTITY: Mat3 = Mat3 {
+        x: Vec3::UNIT_X,
+        y: Vec3::UNIT_Y,
+        z: Vec3::UNIT_Z,
+    };
+
+    pub const fn from_cols(x: Vec3, y: Vec3, z: Vec3) -> Mat3 {
+        Mat3 { x, y, z }
+    }
+
+    pub fn from_rows(r0: Vec3, r1: Vec3, r2: Vec3) -> Mat3 {
+        Mat3 {
+            x: Vec3::new(r0.x, r1.x, r2.x),
+            y: Vec3::new(r0.y, r1.y, r2.y),
+            z: Vec3::new(r0.z, r1.z, r2.z),
+        }
+    }
+
+    /// Rotation about an arbitrary axis. Degenerate axes yield the identity.
+    pub fn from_axis_angle(axis: Vec3, angle: f64) -> Mat3 {
+        Self::try_from_axis_angle(axis, angle).unwrap_or(Mat3::IDENTITY)
+    }
+
+    /// Rotation about an arbitrary axis, or `None` for a degenerate axis.
+    pub fn try_from_axis_angle(axis: Vec3, angle: f64) -> Option<Mat3> {
+        if !angle.is_finite() {
+            return None;
+        }
+        let unit = axis.normalized()?;
+        let (sin, cos) = angle.sin_cos();
+        let t = 1.0 - cos;
+        Some(Mat3 {
+            x: Vec3::new(
+                cos + unit.x * unit.x * t,
+                unit.y * unit.x * t + unit.z * sin,
+                unit.z * unit.x * t - unit.y * sin,
+            ),
+            y: Vec3::new(
+                unit.x * unit.y * t - unit.z * sin,
+                cos + unit.y * unit.y * t,
+                unit.z * unit.y * t + unit.x * sin,
+            ),
+            z: Vec3::new(
+                unit.x * unit.z * t + unit.y * sin,
+                unit.y * unit.z * t - unit.x * sin,
+                cos + unit.z * unit.z * t,
+            ),
+        })
+    }
+
+    /// Intrinsic roll/pitch/yaw, i.e. `Rz(yaw) * Ry(pitch) * Rx(roll)`.
+    pub fn from_euler_rpy(roll: f64, pitch: f64, yaw: f64) -> Mat3 {
+        Mat3::from_axis_angle(Vec3::UNIT_Z, yaw)
+            * Mat3::from_axis_angle(Vec3::UNIT_Y, pitch)
+            * Mat3::from_axis_angle(Vec3::UNIT_X, roll)
+    }
+
+    pub fn transpose(self) -> Mat3 {
+        Mat3::from_rows(self.x, self.y, self.z)
+    }
+
+    pub fn mul_vec(self, vector: Vec3) -> Vec3 {
+        self.x * vector.x + self.y * vector.y + self.z * vector.z
+    }
+
+    pub fn mul_mat(self, other: Mat3) -> Mat3 {
+        Mat3::from_cols(
+            self.mul_vec(other.x),
+            self.mul_vec(other.y),
+            self.mul_vec(other.z),
+        )
+    }
+
+    pub fn determinant(self) -> f64 {
+        self.x.dot(self.y.cross(self.z))
+    }
+
+    /// Inverse via the adjugate. Returns `None` when the determinant is too
+    /// small to invert safely.
+    pub fn inverse(self) -> Option<Mat3> {
+        let det = self.determinant();
+        if !det.is_finite() || det.abs() <= 1e-12 {
+            return None;
+        }
+        let inv_det = 1.0 / det;
+        let column = |v: Vec3| v * inv_det;
+        let x = column(self.y.cross(self.z));
+        let y = column(self.z.cross(self.x));
+        let z = column(self.x.cross(self.y));
+        Some(Mat3::from_rows(x, y, z))
+    }
+
+    /// Gram-Schmidt re-orthonormalization. Returns `None` for a degenerate or
+    /// non-finite basis.
+    pub fn orthonormalized(self) -> Option<Mat3> {
+        let x = self.x.normalized()?;
+        let y_raw = self.y - x * self.y.dot(x);
+        let y = y_raw.normalized()?;
+        let z = x.cross(y);
+        if z.norm_squared() < 0.5 {
+            return None;
+        }
+        Some(Mat3::from_cols(x, y, z))
+    }
+
+    /// Maximum absolute difference against another matrix.
+    pub fn max_abs_difference(self, other: Mat3) -> f64 {
+        let columns = [
+            (self.x - other.x),
+            (self.y - other.y),
+            (self.z - other.z),
+        ];
+        columns
+            .iter()
+            .map(|v| v.abs().max_component())
+            .fold(0.0, f64::max)
+    }
+
+    /// Applies the rotation angle of this matrix to a vector, useful in tests.
+    pub fn trace(self) -> f64 {
+        self.x.x + self.y.y + self.z.z
+    }
+
+    pub fn is_finite(self) -> bool {
+        self.x.is_finite() && self.y.is_finite() && self.z.is_finite()
+    }
+
+    /// Closest rotation matrix via a small number of Gram-Schmidt passes.
+    pub fn nearest_rotation(self) -> Mat3 {
+        let mut current = self;
+        for _ in 0..4 {
+            match current.orthonormalized() {
+                Some(next) => current = next,
+                None => return Mat3::IDENTITY,
+            }
+        }
+        current
+    }
+}
+
+impl Mul<Vec3> for Mat3 {
+    type Output = Vec3;
+    fn mul(self, vector: Vec3) -> Vec3 {
+        self.mul_vec(vector)
+    }
+}
+
+impl Mul<Mat3> for Mat3 {
+    type Output = Mat3;
+    fn mul(self, other: Mat3) -> Mat3 {
+        self.mul_mat(other)
+    }
+}
+
+impl Mul<f64> for Mat3 {
+    type Output = Mat3;
+    fn mul(self, scalar: f64) -> Mat3 {
+        Mat3::from_cols(self.x * scalar, self.y * scalar, self.z * scalar)
+    }
+}
+
 /// Wraps an angle to `[-pi, pi)`.
 pub fn wrap_angle(angle: f64) -> f64 {
     if !angle.is_finite() {
@@ -380,5 +553,80 @@ mod tests {
         assert!(close(wrap_angle(2.0 * pi + 0.5), 0.5));
         assert!(close(angle_difference(0.1, -0.1), -0.2));
         assert_eq!(wrap_angle(f64::NAN), 0.0);
+    }
+
+    fn assert_matrix_close(a: Mat3, b: Mat3) {
+        assert!(a.max_abs_difference(b) < 1e-12, "{:?} vs {:?}", a, b);
+    }
+
+    #[test]
+    fn rotation_about_axes() {
+        let half_turn = Mat3::from_axis_angle(Vec3::UNIT_Z, std::f64::consts::PI);
+        let rotated = half_turn.mul_vec(Vec3::UNIT_X);
+        assert!(close(rotated.x, -1.0) && close(rotated.y, 0.0));
+        let quarter = Mat3::from_axis_angle(Vec3::UNIT_Z, std::f64::consts::FRAC_PI_2);
+        let rotated = quarter.mul_vec(Vec3::UNIT_X);
+        assert!(close(rotated.x, 0.0) && close(rotated.y, 1.0));
+        assert_eq!(Mat3::from_axis_angle(Vec3::ZERO, 1.0), Mat3::IDENTITY);
+        assert_eq!(Mat3::try_from_axis_angle(Vec3::ZERO, 1.0), None);
+        assert_eq!(
+            Mat3::try_from_axis_angle(Vec3::UNIT_X, f64::NAN),
+            None
+        );
+    }
+
+    #[test]
+    fn rotation_is_orthonormal_with_unit_determinant() {
+        let rotation = Mat3::from_euler_rpy(0.3, -0.8, 1.2);
+        assert!((rotation.determinant() - 1.0).abs() < 1e-12);
+        assert_matrix_close(rotation * rotation.transpose(), Mat3::IDENTITY);
+        let vector = Vec3::new(0.3, -1.2, 2.0);
+        assert!((rotation.mul_vec(vector).norm() - vector.norm()).abs() < 1e-12);
+    }
+
+    #[test]
+    fn inverse_inverts() {
+        let rotation = Mat3::from_euler_rpy(-0.4, 0.2, 2.1);
+        let inverse = rotation.inverse().expect("rotation invertible");
+        assert_matrix_close(rotation * inverse, Mat3::IDENTITY);
+        assert_eq!(Mat3::from_cols(Vec3::ZERO, Vec3::UNIT_Y, Vec3::UNIT_Z).inverse(), None);
+    }
+
+    #[test]
+    fn euler_order_is_rpy() {
+        let roll = Mat3::from_axis_angle(Vec3::UNIT_X, 0.2);
+        let pitch = Mat3::from_axis_angle(Vec3::UNIT_Y, -0.3);
+        let yaw = Mat3::from_axis_angle(Vec3::UNIT_Z, 0.4);
+        assert_matrix_close(Mat3::from_euler_rpy(0.2, -0.3, 0.4), yaw * pitch * roll);
+    }
+
+    #[test]
+    fn orthonormalization_repairs_drift() {
+        let drifted = Mat3::from_cols(
+            Vec3::new(1.001, 0.0, 0.0),
+            Vec3::new(0.0, 0.999, 0.01),
+            Vec3::new(0.0, 0.0, 1.0),
+        );
+        let repaired = drifted.orthonormalized().expect("recoverable");
+        assert!((repaired.determinant() - 1.0).abs() < 1e-12);
+        assert!((repaired.x.norm() - 1.0).abs() < 1e-12);
+        assert!(repaired.x.dot(repaired.y).abs() < 1e-12);
+        assert_eq!(
+            Mat3::from_cols(Vec3::ZERO, Vec3::ZERO, Vec3::ZERO).orthonormalized(),
+            None
+        );
+    }
+
+    #[test]
+    fn mat3_construction_helpers() {
+        let rows = Mat3::from_rows(
+            Vec3::new(1.0, 2.0, 3.0),
+            Vec3::new(4.0, 5.0, 6.0),
+            Vec3::new(7.0, 8.0, 9.0),
+        );
+        assert_eq!(rows.x, Vec3::new(1.0, 4.0, 7.0));
+        assert_eq!(rows.transpose().x, Vec3::new(1.0, 2.0, 3.0));
+        assert!(close(rows.trace(), 15.0));
+        assert!(Mat3::IDENTITY.is_finite());
     }
 }
