@@ -944,6 +944,7 @@
     renderDiagnostics();
     drawPlot();
     state.dirty = true;
+    if (result.success) renderSnapshot();
   }
 
   function computePathPoints(path) {
@@ -1076,6 +1077,38 @@
     requestAnimationFrame(playFrame);
   }
 
+  async function renderSnapshot() {
+    const image = $("render-preview");
+    try {
+      const body = {
+        scene: buildScene(),
+        q: state.previewQ || state.viewQ,
+        width: 480,
+        height: 360,
+      };
+      if (state.pathConfigs.length > 1) body.path = state.pathConfigs.slice(0, 2000);
+      const response = await fetch("/api/render", {
+        method: "POST",
+        headers: { "X-Kinetic-Token": TOKEN, "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      if (!response.ok) {
+        let message = `HTTP ${response.status}`;
+        try { const data = await response.json(); if (data.error) message = data.error; } catch (_) { /* keep status */ }
+        throw new Error(message);
+      }
+      const blob = await response.blob();
+      if (image.dataset.url) URL.revokeObjectURL(image.dataset.url);
+      const url = URL.createObjectURL(blob);
+      image.dataset.url = url;
+      image.src = url;
+      log("software snapshot rendered", "ok");
+    } catch (error) {
+      toast(error.message, "error");
+      log(error.message, "error");
+    }
+  }
+
   /* ---------------------------------------------------------------- init */
   async function loadScene() {
     try {
@@ -1111,6 +1144,7 @@
       scheduleCheck();
     });
     $("plan-button").addEventListener("click", startPlan);
+    $("snapshot").addEventListener("click", renderSnapshot);
     $("cancel-button").addEventListener("click", () => {
       state.jobId = null;
       state.busy = false;

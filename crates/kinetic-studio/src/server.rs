@@ -137,11 +137,15 @@ impl Drop for ServerHandle {
 
 /// Binds a loopback listener, starts the accept thread and returns its handle.
 pub fn start(config: ServerConfig) -> Result<ServerHandle, ServerError> {
+    eprintln!("dbg: bind");
     let listener = TcpListener::bind(("127.0.0.1", config.port))?;
+    eprintln!("dbg: bound");
     let addr = listener.local_addr()?;
     listener.set_nonblocking(true)?;
     let token = generate_token();
+    eprintln!("dbg: token");
     let scenario = Scenario::default_arm()?;
+    eprintln!("dbg: scenario");
     let state = Arc::new(ServerState {
         scenario: Mutex::new(scenario),
         jobs: Arc::new(JobStore::new()),
@@ -155,6 +159,7 @@ pub fn start(config: ServerConfig) -> Result<ServerHandle, ServerError> {
     let thread_state = state.clone();
     let thread_token = token.clone();
     let thread_shutdown = shutdown.clone();
+    eprintln!("dbg: spawning");
     let join = thread::Builder::new()
         .name("kinetic-accept".to_owned())
         .spawn(move || {
@@ -187,6 +192,7 @@ fn accept_loop(
     while !shutdown.load(Ordering::SeqCst) {
         match listener.accept() {
             Ok((stream, _peer)) => {
+                let _ = stream.set_nonblocking(false);
                 let active = connections.fetch_add(1, Ordering::SeqCst) + 1;
                 if active > MAX_CONNECTIONS {
                     connections.fetch_sub(1, Ordering::SeqCst);
@@ -428,10 +434,12 @@ fn route(state: &Arc<ServerState>, token: &str, request: &Request) -> Response {
             }
             handle_plan(state, request)
         }
-        "/api/render" => Response::error(
-            501,
-            "renderer endpoint is not available in this build slice",
-        ),
+        "/api/render" => {
+            if *method != Method::Post {
+                return method_not_allowed("POST");
+            }
+            handle_render(state, request)
+        }
         _ if path.starts_with("/api/jobs/") => {
             if !matches!(method, Method::Get | Method::Head) {
                 return method_not_allowed("GET");
@@ -662,6 +670,64 @@ fn handle_plan(state: &Arc<ServerState>, request: &Request) -> Response {
     Response::json(202, to_string(&body))
 }
 
+fn handle_render(state: &Arc<ServerState>, request: &Request) -> Response {
+    let body = match request.body_text() {
+        Ok(body) => body,
+        Err(error) => return Response::error(400, error.message),
+    };
+    let value = match parse(body) {
+        Ok(value) => value,
+        Err(error) => return Response::error(400, error.to_string()),
+    };
+    let scenario = match parse_optional_scene(state, &value) {
+        Ok(scenario) => scenario,
+        Err(message) => return Response::error(400, message),
+    };
+    let q = if value.get("q").is_some() {
+        match api::parse_q_value(&value, "q") {
+            Ok(q) => q,
+            Err(message) => return Response::error(400, message),
+        }
+    } else {
+        scenario.spec.q.clone()
+    };
+    let width = value
+        .get("width")
+        .and_then(Json::as_f64)
+        .map(|value| value.clamp(0.0, 4096.0) as u32)
+        .unwrap_or(640);
+    let height = value
+        .get("height")
+        .and_then(Json::as_f64)
+        .map(|value| value.clamp(0.0, 4096.0) as u32)
+        .unwrap_or(480);
+    let path = match value.get("path").and_then(Json::as_array) {
+        Some(items) => {
+            if items.len() > crate::render::MAX_RENDER_PATH_POINTS {
+                return Response::error(400, "render path has too many points");
+            }
+            let mut path = Vec::with_capacity(items.len());
+            for item in items {
+                let q = match api::parse_q_value(item, "q") {
+                    Ok(q) => q,
+                    Err(message) => return Response::error(400, message),
+                };
+                path.push(q);
+            }
+            Some(path)
+        }
+        None => None,
+    };
+    let result = match &path {
+        Some(path) => crate::render::render_path_png(&scenario, &q, path, width, height),
+        None => crate::render::render_png(&scenario, &q, width, height),
+    };
+    match result {
+        Ok(png) => Response::new(200).with_body("image/png", png),
+        Err(error) => Response::error(400, error.message),
+    }
+}
+
 fn generate_token() -> String {
     let mut output = String::with_capacity(32);
     for round in 0..4u64 {
@@ -690,23 +756,46 @@ mod tests {
         start(ServerConfig { port: 0 }).expect("server")
     }
 
-    fn raw_request(addr: SocketAddr, raw: &str) -> (u16, String) {
+    fn raw_request_bytes(addr: SocketAddr, raw: &str) -> (u16, Vec<u8>) {
         let mut stream = TcpStream::connect(addr).expect("connect");
         stream
             .set_read_timeout(Some(Duration::from_secs(30)))
             .expect("timeout");
         stream.write_all(raw.as_bytes()).expect("write");
         stream.shutdown(std::net::Shutdown::Write).ok();
-        let mut response = String::new();
-        stream.read_to_string(&mut response).expect("read");
-        let (head, body) = response.split_once("\r\n\r\n").unwrap_or((&response, ""));
+        let mut response = Vec::new();
+        let mut buffer = [0u8; 8192];
+        loop {
+            match stream.read(&mut buffer) {
+                Ok(0) => break,
+                Ok(read) => response.extend_from_slice(&buffer[..read]),
+                Err(error) if error.kind() == std::io::ErrorKind::ConnectionReset => break,
+                Err(error) => panic!("read failed: {}", error),
+            }
+        }
+        let marker = b"\r\n\r\n";
+        let split = response
+            .windows(marker.len())
+            .position(|window| window == marker)
+            .unwrap_or(response.len());
+        let head = String::from_utf8_lossy(&response[..split]);
+        let body = if split + marker.len() <= response.len() {
+            response[split + marker.len()..].to_vec()
+        } else {
+            Vec::new()
+        };
         let status = head
             .lines()
             .next()
             .and_then(|line| line.split_whitespace().nth(1))
             .and_then(|value| value.parse().ok())
             .unwrap_or(0);
-        (status, body.to_owned())
+        (status, body)
+    }
+
+    fn raw_request(addr: SocketAddr, raw: &str) -> (u16, String) {
+        let (status, body) = raw_request_bytes(addr, raw);
+        (status, String::from_utf8_lossy(&body).into_owned())
     }
 
     fn get(addr: SocketAddr, path: &str, token: Option<&str>) -> (u16, String) {
@@ -862,6 +951,25 @@ mod tests {
         assert_eq!(status, 404);
         let (status, _) = get(server.addr(), "/api/fk", Some(server.token()));
         assert_eq!(status, 405);
+    }
+
+    #[test]
+    fn render_endpoint_returns_png() {
+        let server = start_test_server();
+        let body = "{\"width\":192,\"height\":144}";
+        let (status, bytes) = raw_request_bytes(
+            server.addr(),
+            &format!(
+                "POST /api/render HTTP/1.1\r\nHost: localhost\r\nX-Kinetic-Token: {}\r\nContent-Length: {}\r\n\r\n{}",
+                server.token(),
+                body.len(),
+                body
+            ),
+        );
+        assert_eq!(status, 200);
+        assert_eq!(&bytes[..8], &[0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a]);
+        assert_eq!(u32::from_be_bytes(bytes[16..20].try_into().expect("width")), 192);
+        assert_eq!(u32::from_be_bytes(bytes[20..24].try_into().expect("height")), 144);
     }
 
     #[test]
