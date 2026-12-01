@@ -370,7 +370,7 @@ pub fn write_response<W: Write>(writer: &mut W, response: &Response, head_only: 
     writer.write_all(b"X-Content-Type-Options: nosniff\r\n")?;
     writer.write_all(b"Referrer-Policy: no-referrer\r\n")?;
     writer.write_all(
-        b"Content-Security-Policy: default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'self'\r\n",
+        b"Content-Security-Policy: default-src 'self'; img-src 'self' data: blob:; style-src 'self'; script-src 'self'; connect-src 'self'\r\n",
     )?;
     writer.write_all(b"\r\n")?;
     if !head_only {

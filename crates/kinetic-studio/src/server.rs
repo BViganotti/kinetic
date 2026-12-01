@@ -137,15 +137,11 @@ impl Drop for ServerHandle {
 
 /// Binds a loopback listener, starts the accept thread and returns its handle.
 pub fn start(config: ServerConfig) -> Result<ServerHandle, ServerError> {
-    eprintln!("dbg: bind");
     let listener = TcpListener::bind(("127.0.0.1", config.port))?;
-    eprintln!("dbg: bound");
     let addr = listener.local_addr()?;
     listener.set_nonblocking(true)?;
     let token = generate_token();
-    eprintln!("dbg: token");
     let scenario = Scenario::default_arm()?;
-    eprintln!("dbg: scenario");
     let state = Arc::new(ServerState {
         scenario: Mutex::new(scenario),
         jobs: Arc::new(JobStore::new()),
@@ -159,7 +155,6 @@ pub fn start(config: ServerConfig) -> Result<ServerHandle, ServerError> {
     let thread_state = state.clone();
     let thread_token = token.clone();
     let thread_shutdown = shutdown.clone();
-    eprintln!("dbg: spawning");
     let join = thread::Builder::new()
         .name("kinetic-accept".to_owned())
         .spawn(move || {
@@ -708,10 +703,17 @@ fn handle_render(state: &Arc<ServerState>, request: &Request) -> Response {
             }
             let mut path = Vec::with_capacity(items.len());
             for item in items {
-                let q = match api::parse_q_value(item, "q") {
-                    Ok(q) => q,
-                    Err(message) => return Response::error(400, message),
+                let values = match item.as_array() {
+                    Some(values) if !values.is_empty() && values.len() <= 64 => values,
+                    _ => return Response::error(400, "render path points must be arrays"),
                 };
+                let mut q = Vec::with_capacity(values.len());
+                for value in values {
+                    match value.as_f64() {
+                        Some(value) => q.push(value),
+                        None => return Response::error(400, "render path values must be finite"),
+                    }
+                }
                 path.push(q);
             }
             Some(path)
