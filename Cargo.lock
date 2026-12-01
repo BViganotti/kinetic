@@ -31,6 +31,7 @@ dependencies = [
 name = "kinetic-collision"
 version = "0.1.0"
 dependencies = [
+ "kinetic-kinematics",
  "kinetic-model",
 ]
 

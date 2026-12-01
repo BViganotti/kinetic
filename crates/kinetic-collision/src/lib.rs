@@ -6,8 +6,13 @@
 
 pub mod broadphase;
 pub mod distance;
+pub mod world;
 
 pub use broadphase::{aabb_gap, SpatialGrid};
+pub use world::{
+    CollisionError, CollisionOptions, CollisionPair, CollisionReport, CollisionWorld, PairKind,
+    WorldObject, MAX_REPORTED_PAIRS, MAX_TIME_SECONDS, MAX_WORLD_OBJECTS,
+};
 pub use distance::{
     closest_point_on_segment, closest_point_on_triangle, closest_points_on_segments,
     point_aabb_distance, point_triangle_distance, segment_aabb_distance, segment_aabb_intersects,

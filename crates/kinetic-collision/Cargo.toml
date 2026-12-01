@@ -7,3 +7,4 @@ description = "Broadphase, narrowphase and distance queries for Kinetic"
 
 [dependencies]
 kinetic-model.workspace = true
+kinetic-kinematics.workspace = true
