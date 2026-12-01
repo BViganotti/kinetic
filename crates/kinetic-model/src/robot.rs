@@ -44,9 +44,7 @@ impl Limits {
             return Err(ModelError::new("joint max velocity must be positive"));
         }
         if !max_acceleration.is_finite() || max_acceleration <= 0.0 {
-            return Err(ModelError::new(
-                "joint max acceleration must be positive",
-            ));
+            return Err(ModelError::new("joint max acceleration must be positive"));
         }
         if upper - lower > 1000.0 {
             return Err(ModelError::new("joint limit span is unreasonably large"));
@@ -336,10 +334,7 @@ impl Robot {
 
     /// Child joint indices of a link, in insertion order.
     pub fn child_joints(&self, link: usize) -> &[usize] {
-        self.children
-            .get(link)
-            .map(Vec::as_slice)
-            .unwrap_or(&[])
+        self.children.get(link).map(Vec::as_slice).unwrap_or(&[])
     }
 
     /// The joint whose child is `link`, if any.
@@ -485,13 +480,8 @@ impl RobotBuilder {
             BaseKind::Planar => vec![
                 Limits::try_new(-10.0, 10.0, 1.2, 2.4).expect("static base limits"),
                 Limits::try_new(-10.0, 10.0, 1.2, 2.4).expect("static base limits"),
-                Limits::try_new(
-                    -std::f64::consts::PI,
-                    std::f64::consts::PI,
-                    1.8,
-                    3.6,
-                )
-                .expect("static base limits"),
+                Limits::try_new(-std::f64::consts::PI, std::f64::consts::PI, 1.8, 3.6)
+                    .expect("static base limits"),
             ],
         };
         RobotBuilder {
@@ -650,10 +640,7 @@ impl RobotBuilder {
                             limits.max_acceleration,
                         )
                         .map_err(|error| {
-                            ModelError::new(format!(
-                                "joint `{}`: {}",
-                                joint.name, error.message
-                            ))
+                            ModelError::new(format!("joint `{}`: {}", joint.name, error.message))
                         })?;
                     }
                     None => {
@@ -705,9 +692,7 @@ impl RobotBuilder {
         }
         let end_effector = self.end_effector.unwrap_or(root);
         if end_effector >= self.links.len() {
-            return Err(ModelError::new(
-                "end effector link index is out of range",
-            ));
+            return Err(ModelError::new("end effector link index is out of range"));
         }
 
         let mut q_limits = Vec::new();

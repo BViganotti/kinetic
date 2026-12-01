@@ -7,11 +7,7 @@ fn thousand_malformed_scenes_are_rejected_without_panics() {
     let report = campaign(1_000);
     eprintln!(
         "malformed scenes: cases={} rejected={} accepted={} panics={} first_accepted={:?}",
-        report.cases,
-        report.rejected,
-        report.accepted,
-        report.panics,
-        report.first_accepted
+        report.cases, report.rejected, report.accepted, report.panics, report.first_accepted
     );
     assert_eq!(report.cases, 1_000);
     assert_eq!(report.panics, 0, "a malformed input panicked");

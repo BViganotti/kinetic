@@ -97,7 +97,9 @@ impl Trajectory {
     }
 
     pub fn start_position(&self) -> Option<&[f64]> {
-        self.samples.first().map(|sample| sample.position.as_slice())
+        self.samples
+            .first()
+            .map(|sample| sample.position.as_slice())
     }
 
     pub fn end_position(&self) -> Option<&[f64]> {
@@ -268,7 +270,11 @@ pub fn validate_trajectory(trajectory: &Trajectory) -> TrajectoryValidation {
     if (trajectory.samples[0].time).abs() > 1e-9 {
         validation.violate("trajectory must start at time zero");
     }
-    if (trajectory.samples.last().map(|sample| sample.time).unwrap_or(0.0)
+    if (trajectory
+        .samples
+        .last()
+        .map(|sample| sample.time)
+        .unwrap_or(0.0)
         - trajectory.duration)
         .abs()
         > 1e-6
@@ -335,13 +341,7 @@ fn distance(a: &[f64], b: &[f64], periodic: &[bool]) -> f64 {
     sum.sqrt()
 }
 
-fn interpolate(
-    a: &[f64],
-    b: &[f64],
-    fraction: f64,
-    periodic: &[bool],
-    out: &mut [f64],
-) {
+fn interpolate(a: &[f64], b: &[f64], fraction: f64, periodic: &[bool], out: &mut [f64]) {
     for index in 0..out.len() {
         let start = a.get(index).copied().unwrap_or(0.0);
         let end = b.get(index).copied().unwrap_or(start);
@@ -413,9 +413,10 @@ pub fn time_parameterize(
     if path.is_empty() {
         return Err(PlanError::new("a trajectory needs at least one path point"));
     }
-    if path.iter().any(|q| {
-        q.len() != robot.dof() || q.iter().any(|value| !value.is_finite())
-    }) {
+    if path
+        .iter()
+        .any(|q| q.len() != robot.dof() || q.iter().any(|value| !value.is_finite()))
+    {
         return Err(PlanError::new(
             "path points must be finite and match the robot DOF",
         ));
@@ -424,9 +425,9 @@ pub fn time_parameterize(
     for index in 0..robot.dof() {
         periodic.push(robot.is_periodic(index));
     }
-    let stationary = path.windows(2).all(|window| {
-        distance(&window[0], &window[1], &periodic) <= 1e-12
-    });
+    let stationary = path
+        .windows(2)
+        .all(|window| distance(&window[0], &window[1], &periodic) <= 1e-12);
     if stationary {
         let mut zero = vec![0.0; robot.dof()];
         for (index, point) in path[0].iter().enumerate() {
@@ -476,7 +477,13 @@ pub fn time_parameterize(
     )?;
     if knots.len() == 2 {
         let mut midpoint = vec![0.0; robot.dof()];
-        interpolate(&knots[0], &knots[1], 0.5, &continuous_periodic, &mut midpoint);
+        interpolate(
+            &knots[0],
+            &knots[1],
+            0.5,
+            &continuous_periodic,
+            &mut midpoint,
+        );
         knots.insert(1, midpoint);
     }
     let knot_count = knots.len();
@@ -507,18 +514,18 @@ pub fn time_parameterize(
             if tangent <= 1e-12 {
                 continue;
             }
-            speed_cap = speed_cap.min(
-                limits[joint].max_velocity * options.velocity_fraction / tangent,
-            );
-            acceleration_cap = acceleration_cap.min(
-                limits[joint].max_acceleration * options.acceleration_fraction / tangent,
-            );
+            speed_cap =
+                speed_cap.min(limits[joint].max_velocity * options.velocity_fraction / tangent);
+            acceleration_cap = acceleration_cap
+                .min(limits[joint].max_acceleration * options.acceleration_fraction / tangent);
         }
         if !speed_cap.is_finite() || speed_cap <= 0.0 {
             return Err(PlanError::new("path segment has no feasible speed cap"));
         }
         if !acceleration_cap.is_finite() || acceleration_cap <= 0.0 {
-            return Err(PlanError::new("path segment has no feasible acceleration cap"));
+            return Err(PlanError::new(
+                "path segment has no feasible acceleration cap",
+            ));
         }
         speed_caps.push(speed_cap.min(10_000.0));
         acceleration_caps.push(acceleration_cap.clamp(1e-4, 1_000_000.0));
@@ -565,7 +572,10 @@ pub fn time_parameterize(
     }
     speeds[0] = 0.0;
     speeds[segment_count] = 0.0;
-    if speeds.iter().any(|value| !value.is_finite() || *value < 0.0) {
+    if speeds
+        .iter()
+        .any(|value| !value.is_finite() || *value < 0.0)
+    {
         return Err(PlanError::new("speed profile produced non-finite values"));
     }
     let mut samples: Vec<TrajectorySample> = Vec::new();
@@ -596,9 +606,8 @@ pub fn time_parameterize(
         let steps = ((dt / options.time_step).ceil() as usize).clamp(1, 32);
         for step in 1..=steps {
             let local_time = dt * step as f64 / steps as f64;
-            let travelled = (v0 * local_time
-                + 0.5 * acceleration * local_time * local_time)
-                .clamp(0.0, ds);
+            let travelled =
+                (v0 * local_time + 0.5 * acceleration * local_time * local_time).clamp(0.0, ds);
             let fraction = travelled / ds;
             if step == steps {
                 position.clone_from(&knots[segment + 1]);
@@ -615,18 +624,14 @@ pub fn time_parameterize(
                     &mut buffer,
                 );
                 position.clone_from(&buffer);
-                let speed = (v0 * v0 + 2.0 * acceleration * travelled)
-                    .max(0.0)
-                    .sqrt();
+                let speed = (v0 * v0 + 2.0 * acceleration * travelled).max(0.0).sqrt();
                 for joint in 0..robot.dof() {
                     velocity[joint] = tangent[joint] / ds * speed;
                 }
             }
             time += dt / steps as f64;
             if samples.len() >= MAX_TRAJECTORY_SAMPLES {
-                return Err(PlanError::new(
-                    "trajectory sample count exceeded the limit",
-                ));
+                return Err(PlanError::new("trajectory sample count exceeded the limit"));
             }
             samples.push(TrajectorySample {
                 time,
@@ -655,8 +660,7 @@ pub fn time_parameterize(
     if !validation.valid {
         return Err(PlanError::new(format!(
             "trajectory failed validation after {} dilations: {:?}",
-            dilations,
-            validation.violations
+            dilations, validation.violations
         )));
     }
     Ok(trajectory)
@@ -676,8 +680,12 @@ mod tests {
         let mut end = start.clone();
         end[1] = 1.0;
         end[3] = 0.6;
-        let trajectory = time_parameterize(&robot, &[start.clone(), end.clone()], TimeOptions::default())
-            .expect("trajectory");
+        let trajectory = time_parameterize(
+            &robot,
+            &[start.clone(), end.clone()],
+            TimeOptions::default(),
+        )
+        .expect("trajectory");
         assert_eq!(trajectory.start_position(), Some(start.as_slice()));
         assert_eq!(trajectory.end_position(), Some(end.as_slice()));
         assert!(trajectory.duration > 0.0);
@@ -735,7 +743,9 @@ mod tests {
         assert_eq!(midpoint.len(), 6);
         let at_start = trajectory.position_at(-1.0).expect("start");
         assert_eq!(at_start, trajectory.samples[0].position);
-        let at_end = trajectory.position_at(trajectory.duration + 1.0).expect("end");
+        let at_end = trajectory
+            .position_at(trajectory.duration + 1.0)
+            .expect("end");
         assert_eq!(at_end, trajectory.end_position().expect("end").to_vec());
         assert!(trajectory.velocity_at(trajectory.duration * 0.5).is_some());
     }
@@ -746,8 +756,12 @@ mod tests {
         let start = robot.home();
         let mut end = start.clone();
         end[2] = -0.7;
-        let a = time_parameterize(&robot, &[start.clone(), end.clone()], TimeOptions::default())
-            .expect("a");
+        let a = time_parameterize(
+            &robot,
+            &[start.clone(), end.clone()],
+            TimeOptions::default(),
+        )
+        .expect("a");
         let b = time_parameterize(&robot, &[start, end], TimeOptions::default()).expect("b");
         assert_eq!(a.duration, b.duration);
         assert_eq!(a.samples, b.samples);
@@ -771,12 +785,8 @@ mod tests {
         bad[2] = f64::NAN;
         assert!(time_parameterize(&robot, &[robot.home(), bad], TimeOptions::default()).is_err());
         let same = robot.home();
-        let stationary = time_parameterize(
-            &robot,
-            &[same.clone(), same],
-            TimeOptions::default(),
-        )
-        .expect("stationary path");
+        let stationary = time_parameterize(&robot, &[same.clone(), same], TimeOptions::default())
+            .expect("stationary path");
         assert!(stationary.validate().valid);
     }
 

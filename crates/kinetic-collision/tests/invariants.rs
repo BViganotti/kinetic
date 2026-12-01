@@ -6,8 +6,8 @@ use kinetic_collision::{CollisionOptions, CollisionWorld, WorldObject};
 use kinetic_kinematics::fk;
 use kinetic_model::geometry::{Aabb, Collider, Shape};
 use kinetic_model::math::{Transform, Vec3};
-use kinetic_model::robots;
 use kinetic_model::rng::Rng;
+use kinetic_model::robots;
 
 fn pose_from(rng: &mut Rng) -> Transform {
     let translation = Vec3::new(
@@ -205,11 +205,19 @@ fn broadphase_gap_is_a_lower_bound_for_boxes() {
     let mut rng = Rng::new(15);
     for _ in 0..100 {
         let a = Aabb::from_center_half(
-            Vec3::new(rng.range(-2.0, 2.0), rng.range(-2.0, 2.0), rng.range(0.0, 1.0)),
+            Vec3::new(
+                rng.range(-2.0, 2.0),
+                rng.range(-2.0, 2.0),
+                rng.range(0.0, 1.0),
+            ),
             Vec3::splat(rng.range(0.1, 0.5)),
         );
         let b = Aabb::from_center_half(
-            Vec3::new(rng.range(-2.0, 2.0), rng.range(-2.0, 2.0), rng.range(0.0, 1.0)),
+            Vec3::new(
+                rng.range(-2.0, 2.0),
+                rng.range(-2.0, 2.0),
+                rng.range(0.0, 1.0),
+            ),
             Vec3::splat(rng.range(0.1, 0.5)),
         );
         let shape_a = Shape::box_shape(a.extents());

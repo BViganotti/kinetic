@@ -1,8 +1,8 @@
 //! Acceptance: deterministic seeds reproduce planner and IK results.
 
 use kinetic_kinematics::{fk, solve_home, IkOptions};
-use kinetic_model::robots;
 use kinetic_model::rng::Rng;
+use kinetic_model::robots;
 use kinetic_plan::grid::GridSpace;
 use kinetic_plan::prm::{plan as plan_prm, PrmOptions};
 use kinetic_plan::rrt::RrtOptions;

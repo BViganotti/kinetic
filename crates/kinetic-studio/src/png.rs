@@ -160,14 +160,18 @@ mod tests {
         let png = encode_rgb(4, 3, &pixels).expect("png");
         assert_eq!(&png[..8], &[0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a]);
         assert_eq!(&png[12..16], b"IHDR");
-        assert_eq!(u32::from_be_bytes(png[16..20].try_into().expect("width")), 4);
-        assert_eq!(u32::from_be_bytes(png[20..24].try_into().expect("height")), 3);
+        assert_eq!(
+            u32::from_be_bytes(png[16..20].try_into().expect("width")),
+            4
+        );
+        assert_eq!(
+            u32::from_be_bytes(png[20..24].try_into().expect("height")),
+            3
+        );
         assert_eq!(png[24], 8);
         assert_eq!(png[25], 2);
         assert!(png.windows(4).any(|window| window == b"IDAT"));
-        assert!(png.ends_with(&[
-            0, 0, 0, 0, b'I', b'E', b'N', b'D', 0xae, 0x42, 0x60, 0x82
-        ]));
+        assert!(png.ends_with(&[0, 0, 0, 0, b'I', b'E', b'N', b'D', 0xae, 0x42, 0x60, 0x82]));
     }
 
     #[test]
@@ -194,9 +198,8 @@ mod tests {
             let encoded = zlib_stored(&data);
             assert_eq!(encoded[0], 0x78);
             assert_eq!(encoded[1], 0x01);
-            let trailing = u32::from_be_bytes(
-                encoded[encoded.len() - 4..].try_into().expect("adler"),
-            );
+            let trailing =
+                u32::from_be_bytes(encoded[encoded.len() - 4..].try_into().expect("adler"));
             assert_eq!(trailing, adler32(&data));
         }
     }

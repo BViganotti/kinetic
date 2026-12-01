@@ -8,8 +8,8 @@ use crate::scene::{GoalSpec, Scenario, SceneError, SceneSpec};
 use crate::sse::Broadcaster;
 use kinetic_json::{parse, to_string, Json};
 use kinetic_kinematics::{solve, IkOptions};
-use kinetic_plan::task::{follow_path, pick_place, reach, TaskOptions, TaskResult};
 use kinetic_plan::run_pipeline;
+use kinetic_plan::task::{follow_path, pick_place, reach, TaskOptions, TaskResult};
 use std::fmt;
 use std::hash::{BuildHasher, Hasher};
 use std::io::{self, Write};
@@ -272,7 +272,10 @@ fn serve_events(mut stream: TcpStream, state: Arc<ServerState>, shutdown: Arc<At
         match subscription.next(Duration::from_millis(500)) {
             Some(event) => {
                 let data = event.data.replace('\n', "\ndata: ");
-                let message = format!("id: {}\nevent: {}\ndata: {}\n\n", event.id, event.name, data);
+                let message = format!(
+                    "id: {}\nevent: {}\ndata: {}\n\n",
+                    event.id, event.name, data
+                );
                 if stream.write_all(message.as_bytes()).is_err() {
                     break;
                 }
@@ -321,7 +324,10 @@ fn route(state: &Arc<ServerState>, token: &str, request: &Request) -> Response {
     let path = request.path.as_str();
     if path == "/" {
         if !authorized(request, token) {
-            return Response::text(401, "Kinetic Studio requires the token printed by the launcher");
+            return Response::text(
+                401,
+                "Kinetic Studio requires the token printed by the launcher",
+            );
         }
         if !matches!(request.method, Method::Get | Method::Head) {
             return method_not_allowed("GET");
@@ -340,14 +346,8 @@ fn route(state: &Arc<ServerState>, token: &str, request: &Request) -> Response {
     if path == "/api/health" {
         let body = to_string(&Json::object(vec![
             ("ok".to_owned(), Json::Bool(true)),
-            (
-                "uptime_s".to_owned(),
-                Json::number(state.uptime_seconds()),
-            ),
-            (
-                "jobs".to_owned(),
-                Json::from(state.jobs.running_count()),
-            ),
+            ("uptime_s".to_owned(), Json::number(state.uptime_seconds())),
+            ("jobs".to_owned(), Json::from(state.jobs.running_count())),
             (
                 "workers".to_owned(),
                 Json::from(state.workers.load(Ordering::SeqCst)),
@@ -504,9 +504,7 @@ fn load_scene(state: &Arc<ServerState>, request: &Request) -> Result<Response, S
     }
     state.bus.publish(
         "log",
-        format!(
-            "{{\"message\":\"scene loaded\",\"level\":\"ok\"}}"
-        ),
+        format!("{{\"message\":\"scene loaded\",\"level\":\"ok\"}}"),
     );
     let payload = scene_payload(&scenario);
     Ok(Response::json(200, to_string(&payload)))
@@ -600,8 +598,14 @@ fn handle_plan(state: &Arc<ServerState>, request: &Request) -> Response {
             };
             if !solution.success {
                 let body = Json::object(vec![
-                    ("error".to_owned(), Json::from("goal pose is not reachable by IK")),
-                    ("position_error".to_owned(), Json::number(solution.position_error)),
+                    (
+                        "error".to_owned(),
+                        Json::from("goal pose is not reachable by IK"),
+                    ),
+                    (
+                        "position_error".to_owned(),
+                        Json::number(solution.position_error),
+                    ),
                     (
                         "orientation_error".to_owned(),
                         Json::number(solution.orientation_error),
@@ -792,17 +796,11 @@ fn spawn_job(
             match outcome {
                 Ok(payload) => {
                     jobs.succeed(job_id, payload);
-                    bus.publish(
-                        "job",
-                        format!("{{\"id\":{},\"state\":\"done\"}}", job_id),
-                    );
+                    bus.publish("job", format!("{{\"id\":{},\"state\":\"done\"}}", job_id));
                 }
                 Err(_) => {
                     jobs.fail(job_id, "task worker panicked");
-                    bus.publish(
-                        "job",
-                        format!("{{\"id\":{},\"state\":\"failed\"}}", job_id),
-                    );
+                    bus.publish("job", format!("{{\"id\":{},\"state\":\"failed\"}}", job_id));
                 }
             }
             workers.fetch_sub(1, Ordering::SeqCst);
@@ -961,7 +959,10 @@ mod tests {
             .unwrap_or_default();
         raw_request(
             addr,
-            &format!("GET {} HTTP/1.1\r\nHost: localhost\r\n{}\r\n", path, token_header),
+            &format!(
+                "GET {} HTTP/1.1\r\nHost: localhost\r\n{}\r\n",
+                path, token_header
+            ),
         )
     }
 
@@ -1007,7 +1008,11 @@ mod tests {
         let server = start_test_server();
         let (status, body) = get(server.addr(), "/api/scene", Some(server.token()));
         assert_eq!(status, 200);
-        let scene = parse(&body).expect("json").get("scene").cloned().expect("scene");
+        let scene = parse(&body)
+            .expect("json")
+            .get("scene")
+            .cloned()
+            .expect("scene");
         let q = scene.get("q").cloned().expect("q");
         let q_text = to_string(&q);
         let (status, fk_body) = post(
@@ -1026,7 +1031,10 @@ mod tests {
         );
         assert_eq!(status, 200);
         let check = parse(&check_body).expect("check");
-        assert!(check.get("report").and_then(|report| report.get("checked_pairs")).is_some());
+        assert!(check
+            .get("report")
+            .and_then(|report| report.get("checked_pairs"))
+            .is_some());
         let (status, _) = post(server.addr(), "/api/check", server.token(), "{\"q\":[]}");
         assert_eq!(status, 400);
     }
@@ -1129,7 +1137,9 @@ mod tests {
     fn sse_stream_sends_hello() {
         let server = start_test_server();
         let mut stream = TcpStream::connect(server.addr()).expect("connect");
-        stream.set_read_timeout(Some(Duration::from_secs(3))).expect("timeout");
+        stream
+            .set_read_timeout(Some(Duration::from_secs(3)))
+            .expect("timeout");
         let request = format!(
             "GET /api/events?token={} HTTP/1.1\r\nHost: localhost\r\n\r\n",
             server.token()
@@ -1172,9 +1182,18 @@ mod tests {
             ),
         );
         assert_eq!(status, 200);
-        assert_eq!(&bytes[..8], &[0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a]);
-        assert_eq!(u32::from_be_bytes(bytes[16..20].try_into().expect("width")), 192);
-        assert_eq!(u32::from_be_bytes(bytes[20..24].try_into().expect("height")), 144);
+        assert_eq!(
+            &bytes[..8],
+            &[0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a]
+        );
+        assert_eq!(
+            u32::from_be_bytes(bytes[16..20].try_into().expect("width")),
+            192
+        );
+        assert_eq!(
+            u32::from_be_bytes(bytes[20..24].try_into().expect("height")),
+            144
+        );
     }
 
     #[test]

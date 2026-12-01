@@ -1,8 +1,6 @@
 //! Probabilistic roadmaps with deterministic sampling and Dijkstra queries.
 
-use crate::planner::{
-    elapsed_ms, endpoints_ok, path_length, timer, PlanResult, PlanStats,
-};
+use crate::planner::{elapsed_ms, endpoints_ok, path_length, timer, PlanResult, PlanStats};
 use crate::space::{MotionSpace, DEFAULT_EDGE_RESOLUTION};
 use kinetic_model::rng::Rng;
 use std::cmp::Ordering;
@@ -159,7 +157,9 @@ pub fn plan(
     let mut rng = Rng::new(options.seed);
     let mut edge_count = 0usize;
     let mut attempts = 0usize;
-    while nodes.len() < options.samples.saturating_add(2) && attempts < options.samples.saturating_mul(8).max(1) {
+    while nodes.len() < options.samples.saturating_add(2)
+        && attempts < options.samples.saturating_mul(8).max(1)
+    {
         attempts += 1;
         let sample = space.sample(&mut rng);
         if !space.is_valid(&sample) {
@@ -182,9 +182,7 @@ pub fn plan(
             .enumerate()
             .filter_map(|(other, node)| {
                 let distance = space.distance(node, &sample);
-                if distance.is_finite()
-                    && distance > 1e-9
-                    && distance <= options.connection_radius
+                if distance.is_finite() && distance > 1e-9 && distance <= options.connection_radius
                 {
                     Some((other, distance))
                 } else {

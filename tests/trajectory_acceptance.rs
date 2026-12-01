@@ -1,15 +1,19 @@
 //! Acceptance: time-parameterized trajectories are continuous and within limits.
 
 use kinetic_collision::CollisionOptions;
-use kinetic_model::robots;
 use kinetic_model::rng::Rng;
+use kinetic_model::robots;
 use kinetic_plan::space::{CollisionSpace, MotionSpace};
 use kinetic_plan::trajectory::{time_parameterize, TimeOptions};
 
 #[test]
 fn hundred_trajectories_are_continuous_and_bounded() {
     let robot = robots::arm6();
-    let space = CollisionSpace::new(robot.clone(), kinetic_collision::CollisionWorld::empty(), CollisionOptions::default());
+    let space = CollisionSpace::new(
+        robot.clone(),
+        kinetic_collision::CollisionWorld::empty(),
+        CollisionOptions::default(),
+    );
     let limits = robot.limits().to_vec();
     let mut rng = Rng::new(0x7_1a9e_c7);
     let mut checked = 0usize;
@@ -45,7 +49,13 @@ fn hundred_trajectories_are_continuous_and_bounded() {
             .velocity
             .iter()
             .all(|value| value.abs() < 1e-9));
-        assert!(trajectory.samples.last().unwrap().velocity.iter().all(|value| value.abs() < 1e-9));
+        assert!(trajectory
+            .samples
+            .last()
+            .unwrap()
+            .velocity
+            .iter()
+            .all(|value| value.abs() < 1e-9));
         let mut previous = f64::NEG_INFINITY;
         for sample in &trajectory.samples {
             assert!(sample.time > previous);

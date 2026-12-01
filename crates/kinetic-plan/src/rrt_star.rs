@@ -122,7 +122,12 @@ pub fn plan(
         if nearest_distance <= 1e-12 {
             continue;
         }
-        let candidate = match steer(space, &nodes[nearest_index].q, &sample, options.rrt.step_size) {
+        let candidate = match steer(
+            space,
+            &nodes[nearest_index].q,
+            &sample,
+            options.rrt.step_size,
+        ) {
             Some(candidate) => candidate,
             None => continue,
         };

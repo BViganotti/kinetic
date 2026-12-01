@@ -61,7 +61,14 @@ fn rrt_star_completeness_on_solvable_grid_worlds() {
             );
             for (i, w) in result.path.windows(2).enumerate() {
                 if !grid.edge_is_valid(&w[0], &w[1], 0.05) {
-                    eprintln!("  bad segment {} {:?} -> {:?} dist {:.3} valid08={}", i, w[0], w[1], grid.distance(&w[0], &w[1]), grid.edge_is_valid(&w[0], &w[1], 0.08));
+                    eprintln!(
+                        "  bad segment {} {:?} -> {:?} dist {:.3} valid08={}",
+                        i,
+                        w[0],
+                        w[1],
+                        grid.distance(&w[0], &w[1]),
+                        grid.edge_is_valid(&w[0], &w[1], 0.08)
+                    );
                     break;
                 }
             }

@@ -118,7 +118,10 @@ impl WorldObject {
     }
 
     pub fn collider_at(&self, time: f64) -> Result<Collider, CollisionError> {
-        Ok(Collider::new(self.collider.shape.clone(), self.pose_at(time)?))
+        Ok(Collider::new(
+            self.collider.shape.clone(),
+            self.pose_at(time)?,
+        ))
     }
 
     pub fn bounds_at(&self, time: f64) -> Result<Aabb, CollisionError> {
@@ -157,8 +160,6 @@ impl CollisionReport {
             None
         }
     }
-
-
 }
 
 /// Which two entities are close or intersecting.
@@ -322,8 +323,9 @@ impl CollisionWorld {
             ));
         }
         let options = options.sanitized();
-        let state = fk(robot, q)
-            .map_err(|error| CollisionError::new(format!("forward kinematics: {}", error.message)))?;
+        let state = fk(robot, q).map_err(|error| {
+            CollisionError::new(format!("forward kinematics: {}", error.message))
+        })?;
         let mut link_colliders: Vec<Vec<Collider>> = Vec::with_capacity(robot.links.len());
         let mut link_bounds: Vec<Aabb> = Vec::with_capacity(robot.links.len());
         for (index, link) in robot.links.iter().enumerate() {
@@ -344,13 +346,7 @@ impl CollisionWorld {
         if options.include_self {
             self.check_self(robot, &link_colliders, &link_bounds, &mut report, &options);
         }
-        self.check_world(
-            &link_colliders,
-            &link_bounds,
-            time,
-            &mut report,
-            &options,
-        )?;
+        self.check_world(&link_colliders, &link_bounds, time, &mut report, &options)?;
         Ok(report)
     }
 
@@ -377,8 +373,7 @@ impl CollisionWorld {
                 for collider_a in &link_colliders[a] {
                     let bounds_a = collider_a.world_bounds();
                     for collider_b in &link_colliders[b] {
-                        if aabb_gap(bounds_a, collider_b.world_bounds())
-                            > margin + CONTACT_EPSILON
+                        if aabb_gap(bounds_a, collider_b.world_bounds()) > margin + CONTACT_EPSILON
                         {
                             continue;
                         }
@@ -697,7 +692,9 @@ mod tests {
     fn malformed_configurations_are_rejected() {
         let robot = robots::arm6();
         let world = CollisionWorld::empty();
-        assert!(world.check_robot(&robot, &[], CollisionOptions::default()).is_err());
+        assert!(world
+            .check_robot(&robot, &[], CollisionOptions::default())
+            .is_err());
         assert!(world
             .check_robot(&robot, &[f64::NAN; 6], CollisionOptions::default())
             .is_err());

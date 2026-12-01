@@ -3,8 +3,8 @@
 use crate::error::PlanError;
 use kinetic_collision::{CollisionOptions, CollisionReport, CollisionWorld};
 use kinetic_model::math::wrap_angle;
-use kinetic_model::robot::{Limits, Robot};
 use kinetic_model::rng::Rng;
+use kinetic_model::robot::{Limits, Robot};
 
 /// Maximum number of samples used to validate one edge.
 pub const MAX_EDGE_SAMPLES: usize = 4_096;
@@ -190,7 +190,9 @@ impl CollisionSpace {
         let limits = robot.limits();
         let lower = limits.iter().map(|limit| limit.lower).collect();
         let upper = limits.iter().map(|limit| limit.upper).collect();
-        let periodic = (0..robot.dof()).map(|index| robot.is_periodic(index)).collect();
+        let periodic = (0..robot.dof())
+            .map(|index| robot.is_periodic(index))
+            .collect();
         CollisionSpace {
             robot,
             world,

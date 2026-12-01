@@ -2,11 +2,11 @@
 
 use kinetic_collision::CollisionOptions;
 use kinetic_kinematics::fk;
-use kinetic_model::robots;
+use kinetic_kinematics::IkOptions;
 use kinetic_model::rng::Rng;
+use kinetic_model::robots;
 use kinetic_plan::space::CollisionSpace;
 use kinetic_plan::task::{follow_path, reach, TaskOptions};
-use kinetic_kinematics::IkOptions;
 
 fn options() -> TaskOptions {
     TaskOptions {
@@ -58,9 +58,18 @@ fn follow_path_task_hits_all_waypoints() {
         CollisionOptions::default(),
     );
     let waypoints = [
-        fk(&robot, &[0.15, 0.55, -0.9, 0.1, 0.5, 0.1]).expect("fk").ee_pose.to_pose(),
-        fk(&robot, &[0.25, 0.45, -0.8, 0.15, 0.6, 0.2]).expect("fk").ee_pose.to_pose(),
-        fk(&robot, &[0.35, 0.4, -0.7, 0.2, 0.55, 0.1]).expect("fk").ee_pose.to_pose(),
+        fk(&robot, &[0.15, 0.55, -0.9, 0.1, 0.5, 0.1])
+            .expect("fk")
+            .ee_pose
+            .to_pose(),
+        fk(&robot, &[0.25, 0.45, -0.8, 0.15, 0.6, 0.2])
+            .expect("fk")
+            .ee_pose
+            .to_pose(),
+        fk(&robot, &[0.35, 0.4, -0.7, 0.2, 0.55, 0.1])
+            .expect("fk")
+            .ee_pose
+            .to_pose(),
     ];
     let result = follow_path(&mut space, &robot.home(), &waypoints, options());
     assert!(result.success, "{}", result.message);

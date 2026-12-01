@@ -123,13 +123,7 @@ pub fn shortcut_path(
     }
 }
 
-fn blend_point(
-    space: &dyn MotionSpace,
-    a: &[f64],
-    b: &[f64],
-    c: &[f64],
-    t: f64,
-) -> Vec<f64> {
+fn blend_point(space: &dyn MotionSpace, a: &[f64], b: &[f64], c: &[f64], t: f64) -> Vec<f64> {
     let one_minus = 1.0 - t;
     let mut point = vec![0.0; space.dimension()];
     for index in 0..space.dimension() {
@@ -184,10 +178,7 @@ pub fn blend_path(
             let c = &current[index + 1];
             let ab = space.distance(a, b);
             let bc = space.distance(b, c);
-            let radius = options
-                .blend_radius
-                .min(ab * 0.45)
-                .min(bc * 0.45);
+            let radius = options.blend_radius.min(ab * 0.45).min(bc * 0.45);
             if !radius.is_finite() || radius <= 1e-5 {
                 next.push(b.clone());
                 continue;
@@ -295,11 +286,15 @@ mod tests {
             vec![9.0, 6.0],
         ];
         assert!(space.path_is_valid(&path, 0.02));
-        let result = shortcut_path(&mut space, &path, SmoothOptions {
-            edge_resolution: 0.02,
-            max_iterations: 200,
-            ..SmoothOptions::default()
-        });
+        let result = shortcut_path(
+            &mut space,
+            &path,
+            SmoothOptions {
+                edge_resolution: 0.02,
+                max_iterations: 200,
+                ..SmoothOptions::default()
+            },
+        );
         assert!(result.shortcuts > 0);
         assert!(result.path.len() < path.len());
         assert_eq!(result.path.first(), path.first());
@@ -318,12 +313,16 @@ mod tests {
             .iter()
             .map(|(x, y)| grid.config_of_cell(*x, *y))
             .collect();
-        let result = shortcut_path(&mut space, &path, SmoothOptions {
-            edge_resolution: 0.02,
-            max_iterations: 500,
-            seed: 8,
-            ..SmoothOptions::default()
-        });
+        let result = shortcut_path(
+            &mut space,
+            &path,
+            SmoothOptions {
+                edge_resolution: 0.02,
+                max_iterations: 500,
+                seed: 8,
+                ..SmoothOptions::default()
+            },
+        );
         assert!(result.valid);
         assert!(space.path_is_valid(&result.path, 0.02));
     }
@@ -338,12 +337,16 @@ mod tests {
             vec![4.0, 4.0],
             vec![8.0, 4.0],
         ];
-        let result = blend_path(&mut space, &path, SmoothOptions {
-            edge_resolution: 0.02,
-            blend_radius: 1.0,
-            blend_steps: 5,
-            ..SmoothOptions::default()
-        });
+        let result = blend_path(
+            &mut space,
+            &path,
+            SmoothOptions {
+                edge_resolution: 0.02,
+                blend_radius: 1.0,
+                blend_steps: 5,
+                ..SmoothOptions::default()
+            },
+        );
         assert!(result.valid);
         assert!(result.blends >= 2);
         assert!(result.path.len() > path.len());
@@ -363,7 +366,10 @@ mod tests {
             vec![5.0, 4.0],
             vec![7.0, 7.0],
         ];
-        let options = SmoothOptions { seed: 77, ..SmoothOptions::default() };
+        let options = SmoothOptions {
+            seed: 77,
+            ..SmoothOptions::default()
+        };
         let first = smooth_path(&mut a, &path, options.clone()).expect("smooth");
         let second = smooth_path(&mut b, &path, options).expect("smooth");
         assert_eq!(first.path, second.path);

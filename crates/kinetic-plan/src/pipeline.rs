@@ -73,12 +73,8 @@ pub fn run(
 ) -> PipelineResult {
     let started = timer();
     let plan = match &options.planner {
-        PlannerSelection::Rrt(settings) => {
-            plan_rrt(space, start, goal, settings.clone())
-        }
-        PlannerSelection::RrtStar(settings) => {
-            plan_rrt_star(space, start, goal, settings.clone())
-        }
+        PlannerSelection::Rrt(settings) => plan_rrt(space, start, goal, settings.clone()),
+        PlannerSelection::RrtStar(settings) => plan_rrt_star(space, start, goal, settings.clone()),
         PlannerSelection::Prm(settings) => plan_prm(space, start, goal, settings.clone()),
     };
     if !plan.success {
@@ -256,10 +252,14 @@ mod tests {
         )
         .expect("object");
         let world = CollisionWorld::new(vec![obstacle]).expect("world");
-        let mut space = CollisionSpace::new(robot.clone(), world, CollisionOptions {
-            margin: 0.01,
-            ..CollisionOptions::default()
-        });
+        let mut space = CollisionSpace::new(
+            robot.clone(),
+            world,
+            CollisionOptions {
+                margin: 0.01,
+                ..CollisionOptions::default()
+            },
+        );
         let start = robot.home();
         let mut goal = start.clone();
         goal[1] = -0.9;
@@ -304,8 +304,14 @@ mod tests {
             second.smooth.as_ref().map(|smooth| &smooth.path)
         );
         assert_eq!(
-            first.trajectory.as_ref().map(|trajectory| &trajectory.samples),
-            second.trajectory.as_ref().map(|trajectory| &trajectory.samples)
+            first
+                .trajectory
+                .as_ref()
+                .map(|trajectory| &trajectory.samples),
+            second
+                .trajectory
+                .as_ref()
+                .map(|trajectory| &trajectory.samples)
         );
     }
 }

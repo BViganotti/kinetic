@@ -1,7 +1,7 @@
 //! Acceptance: the software rasterizer emits deterministic, bounded PNGs.
 
-use kinetic_model::robots;
 use kinetic_model::rng::Rng;
+use kinetic_model::robots;
 use kinetic_studio::render::render_png;
 use kinetic_studio::scene::{Scenario, SceneSpec};
 

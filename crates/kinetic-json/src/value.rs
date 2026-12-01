@@ -218,7 +218,13 @@ mod tests {
         assert_eq!(value.get("flag").and_then(Json::as_bool), Some(true));
         assert_eq!(value.get("missing"), None);
         assert_eq!(value.get("name").and_then(Json::as_f64), None);
-        assert_eq!(value.get("list").and_then(|v| v.index(1)).and_then(Json::as_f64), Some(2.0));
+        assert_eq!(
+            value
+                .get("list")
+                .and_then(|v| v.index(1))
+                .and_then(Json::as_f64),
+            Some(2.0)
+        );
         assert_eq!(value.get("list").map(Json::len), Some(2));
     }
 

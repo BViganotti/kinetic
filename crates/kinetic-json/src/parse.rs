@@ -305,9 +305,7 @@ impl<'a> Parser<'a> {
                     self.position += 1;
                     self.parse_escape(&mut output)?;
                 }
-                0x00..=0x1f => {
-                    return Err(self.error("unescaped control character in string"))
-                }
+                0x00..=0x1f => return Err(self.error("unescaped control character in string")),
                 0x20..=0x7f => {
                     output.push(char::from(byte));
                     self.position += 1;
@@ -463,14 +461,31 @@ mod tests {
         assert_eq!(parse("false"), Ok(Json::Bool(false)));
         assert_eq!(parse("-0"), Ok(Json::Num(-0.0)));
         assert_eq!(parse("1.5e2").ok().and_then(|v| v.as_f64()), Some(150.0));
-        assert_eq!(parse("\"hello\"").ok().and_then(|v| match v { Json::Str(s) => Some(s), _ => None }), Some("hello".to_owned()));
+        assert_eq!(
+            parse("\"hello\"").ok().and_then(|v| match v {
+                Json::Str(s) => Some(s),
+                _ => None,
+            }),
+            Some("hello".to_owned())
+        );
     }
 
     #[test]
     fn parses_nested_structures() {
         let value = parse("{\"a\":[1,{\"b\":null}],\"c\":true}").expect("valid");
-        assert_eq!(value.get("a").and_then(|v| v.index(0)).and_then(Json::as_f64), Some(1.0));
-        assert!(value.get("a").and_then(|v| v.index(1)).and_then(|v| v.get("b")).unwrap().is_null());
+        assert_eq!(
+            value
+                .get("a")
+                .and_then(|v| v.index(0))
+                .and_then(Json::as_f64),
+            Some(1.0)
+        );
+        assert!(value
+            .get("a")
+            .and_then(|v| v.index(1))
+            .and_then(|v| v.get("b"))
+            .unwrap()
+            .is_null());
         assert_eq!(value.get("c").and_then(Json::as_bool), Some(true));
     }
 
@@ -545,7 +560,18 @@ mod tests {
 
     #[test]
     fn rejects_bad_containers() {
-        for input in ["[", "]", "{", "}", "[1,]", "{\"a\":1,}", "[1 2]", "{\"a\" 1}", "{a:1}", "[,1]"] {
+        for input in [
+            "[",
+            "]",
+            "{",
+            "}",
+            "[1,]",
+            "{\"a\":1,}",
+            "[1 2]",
+            "{\"a\" 1}",
+            "{a:1}",
+            "[,1]",
+        ] {
             assert!(parse(input).is_err(), "should reject {}", input);
         }
     }
@@ -571,14 +597,21 @@ mod tests {
 
     #[test]
     fn enforces_byte_limit() {
-        let limits = Limits { max_bytes: 8, ..Limits::default() };
+        let limits = Limits {
+            max_bytes: 8,
+            ..Limits::default()
+        };
         assert!(parse_with("123456789", &limits).is_err());
         assert!(parse_with("12345678", &limits).is_ok());
     }
 
     #[test]
     fn enforces_array_and_object_limits() {
-        let limits = Limits { max_array_items: 2, max_object_items: 2, ..Limits::default() };
+        let limits = Limits {
+            max_array_items: 2,
+            max_object_items: 2,
+            ..Limits::default()
+        };
         assert!(parse_with("[1,2,3]", &limits).is_err());
         assert!(parse_with("[1,2]", &limits).is_ok());
         assert!(parse_with("{\"a\":1,\"b\":2,\"c\":3}", &limits).is_err());
@@ -586,7 +619,10 @@ mod tests {
 
     #[test]
     fn enforces_string_limit() {
-        let limits = Limits { max_string_bytes: 4, ..Limits::default() };
+        let limits = Limits {
+            max_string_bytes: 4,
+            ..Limits::default()
+        };
         assert!(parse_with("\"abcde\"", &limits).is_err());
         assert!(parse_with("\"abcd\"", &limits).is_ok());
         assert!(parse_with("\"\\u0041\\u0042\\u0043\\u0044\\u0045\"", &limits).is_err());

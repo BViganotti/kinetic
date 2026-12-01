@@ -21,7 +21,10 @@ fn main() {
         }
     } else {
         println!("Kinetic benchmark suite");
-        println!("{:<38} {:>10} {:>12} {:>14} {:>14}", "workload", "iterations", "total ms", "us/op", "ops/s");
+        println!(
+            "{:<38} {:>10} {:>12} {:>14} {:>14}",
+            "workload", "iterations", "total ms", "us/op", "ops/s"
+        );
         println!("{}", "-".repeat(94));
         for result in &results {
             println!(

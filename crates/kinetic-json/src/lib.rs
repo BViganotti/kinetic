@@ -4,8 +4,8 @@
 //! nesting depth, string size and collection size, rejects duplicate object
 //! keys, and never allocates based on an untrusted length field.
 
-pub mod value;
 pub mod parse;
+pub mod value;
 pub mod write;
 
 pub use parse::{parse, parse_with, Limits, ParseError};

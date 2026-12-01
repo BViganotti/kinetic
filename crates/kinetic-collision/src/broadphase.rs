@@ -162,8 +162,16 @@ fn cell_range(bounds: Aabb, cell_size: f64) -> ((i32, i32, i32), (i32, i32, i32)
         }
     };
     (
-        (to_cell(bounds.min.x), to_cell(bounds.min.y), to_cell(bounds.min.z)),
-        (to_cell(bounds.max.x), to_cell(bounds.max.y), to_cell(bounds.max.z)),
+        (
+            to_cell(bounds.min.x),
+            to_cell(bounds.min.y),
+            to_cell(bounds.min.z),
+        ),
+        (
+            to_cell(bounds.max.x),
+            to_cell(bounds.max.y),
+            to_cell(bounds.max.z),
+        ),
     )
 }
 
@@ -178,10 +186,7 @@ mod tests {
     use super::*;
 
     fn small_box(x: f64) -> Aabb {
-        Aabb::new(
-            Vec3::new(x - 0.1, -0.1, -0.1),
-            Vec3::new(x + 0.1, 0.1, 0.1),
-        )
+        Aabb::new(Vec3::new(x - 0.1, -0.1, -0.1), Vec3::new(x + 0.1, 0.1, 0.1))
     }
 
     #[test]
@@ -233,9 +238,18 @@ mod tests {
     #[test]
     fn cell_size_is_bounded() {
         let bounds = vec![small_box(0.0)];
-        assert_eq!(SpatialGrid::build_with_cell_size(&bounds, 0.0).cell_size(), MIN_CELL_SIZE);
-        assert_eq!(SpatialGrid::build_with_cell_size(&bounds, f64::NAN).cell_size(), 0.5);
-        assert_eq!(SpatialGrid::build_with_cell_size(&bounds, 100.0).cell_size(), 16.0);
+        assert_eq!(
+            SpatialGrid::build_with_cell_size(&bounds, 0.0).cell_size(),
+            MIN_CELL_SIZE
+        );
+        assert_eq!(
+            SpatialGrid::build_with_cell_size(&bounds, f64::NAN).cell_size(),
+            0.5
+        );
+        assert_eq!(
+            SpatialGrid::build_with_cell_size(&bounds, 100.0).cell_size(),
+            16.0
+        );
     }
 
     #[test]

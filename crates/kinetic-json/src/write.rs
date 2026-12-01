@@ -121,7 +121,10 @@ mod tests {
             ("a".into(), Json::from(1.5)),
             ("s".into(), Json::from("line\nbreak")),
         ]);
-        assert_eq!(to_string(&value), "{\"b\":2,\"a\":1.5,\"s\":\"line\\nbreak\"}");
+        assert_eq!(
+            to_string(&value),
+            "{\"b\":2,\"a\":1.5,\"s\":\"line\\nbreak\"}"
+        );
     }
 
     #[test]

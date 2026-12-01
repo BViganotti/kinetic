@@ -67,12 +67,7 @@ pub fn closest_point_on_segment(point: Vec3, a: Vec3, b: Vec3) -> Vec3 {
 }
 
 /// Closest points between two segments.
-pub fn closest_points_on_segments(
-    p1: Vec3,
-    q1: Vec3,
-    p2: Vec3,
-    q2: Vec3,
-) -> (Vec3, Vec3) {
+pub fn closest_points_on_segments(p1: Vec3, q1: Vec3, p2: Vec3, q2: Vec3) -> (Vec3, Vec3) {
     let d1 = q1 - p1;
     let d2 = q2 - p2;
     let r = p1 - p2;
@@ -161,17 +156,14 @@ pub fn segment_aabb_distance(a: Vec3, b: Vec3, min: Vec3, max: Vec3) -> f64 {
     if segment_aabb_intersects(a, b, min, max) {
         return 0.0;
     }
-    let mut best = point_aabb_distance(a, min, max)
-        .min(point_aabb_distance(b, min, max));
+    let mut best = point_aabb_distance(a, min, max).min(point_aabb_distance(b, min, max));
     let corners = aabb_corners(min, max);
     for corner in corners {
         best = best.min(corner.distance(closest_point_on_segment(corner, a, b)));
     }
     let edges = aabb_edges();
     for [i, j] in edges {
-        best = best.min(segment_segment_distance(
-            a, b, corners[i], corners[j],
-        ));
+        best = best.min(segment_segment_distance(a, b, corners[i], corners[j]));
     }
     best.max(0.0)
 }
@@ -191,9 +183,18 @@ fn aabb_corners(min: Vec3, max: Vec3) -> [Vec3; 8] {
 
 fn aabb_edges() -> [[usize; 2]; 12] {
     [
-        [0, 1], [2, 3], [4, 5], [6, 7],
-        [0, 2], [1, 3], [4, 6], [5, 7],
-        [0, 4], [1, 5], [2, 6], [3, 7],
+        [0, 1],
+        [2, 3],
+        [4, 5],
+        [6, 7],
+        [0, 2],
+        [1, 3],
+        [4, 6],
+        [5, 7],
+        [0, 4],
+        [1, 5],
+        [2, 6],
+        [3, 7],
     ]
 }
 
@@ -340,12 +341,7 @@ pub fn segment_triangle_intersects(a: Vec3, b: Vec3, triangle: [Vec3; 3]) -> boo
     point_in_triangle(point, t0, t1, t2)
 }
 
-fn segment_triangle_coplanar_overlap(
-    a: Vec3,
-    b: Vec3,
-    triangle: [Vec3; 3],
-    normal: Vec3,
-) -> bool {
+fn segment_triangle_coplanar_overlap(a: Vec3, b: Vec3, triangle: [Vec3; 3], normal: Vec3) -> bool {
     let (u, v) = match plane_basis(normal) {
         Some(basis) => basis,
         None => return false,
@@ -378,12 +374,7 @@ fn plane_basis(normal: Vec3) -> Option<(Vec3, Vec3)> {
     Some((u, v))
 }
 
-fn point_in_triangle_2d(
-    p: (f64, f64),
-    a: (f64, f64),
-    b: (f64, f64),
-    c: (f64, f64),
-) -> bool {
+fn point_in_triangle_2d(p: (f64, f64), a: (f64, f64), b: (f64, f64), c: (f64, f64)) -> bool {
     let sign = |p1: (f64, f64), p2: (f64, f64), p3: (f64, f64)| {
         (p1.0 - p3.0) * (p2.1 - p3.1) - (p2.0 - p3.0) * (p1.1 - p3.1)
     };
@@ -431,8 +422,8 @@ pub fn segment_triangle_distance(a: Vec3, b: Vec3, triangle: [Vec3; 3]) -> f64 {
         return 0.0;
     }
     let [t0, t1, t2] = triangle;
-    let mut best = point_triangle_distance(a, t0, t1, t2)
-        .min(point_triangle_distance(b, t0, t1, t2));
+    let mut best =
+        point_triangle_distance(a, t0, t1, t2).min(point_triangle_distance(b, t0, t1, t2));
     best = best.min(segment_segment_distance(a, b, t0, t1));
     best = best.min(segment_segment_distance(a, b, t1, t2));
     best = best.min(segment_segment_distance(a, b, t2, t0));
@@ -680,12 +671,18 @@ fn box_triangles(pose: Transform, half_extents: Vec3) -> Vec<[Vec3; 3]> {
     ];
     let corners: Vec<Vec3> = local.iter().map(|p| pose.transform_point(*p)).collect();
     let indices = [
-        [0usize, 2, 1], [0, 3, 2],
-        [4, 5, 6], [4, 6, 7],
-        [0, 1, 5], [0, 5, 4],
-        [1, 2, 6], [1, 6, 5],
-        [2, 3, 7], [2, 7, 6],
-        [3, 0, 4], [3, 4, 7],
+        [0usize, 2, 1],
+        [0, 3, 2],
+        [4, 5, 6],
+        [4, 6, 7],
+        [0, 1, 5],
+        [0, 5, 4],
+        [1, 2, 6],
+        [1, 6, 5],
+        [2, 3, 7],
+        [2, 7, 6],
+        [3, 0, 4],
+        [3, 4, 7],
     ];
     indices
         .iter()
@@ -737,12 +734,7 @@ fn box_mesh_distance(
 }
 
 /// Distance between two primitives or mesh surfaces under world poses.
-pub fn shape_distance(
-    a: &Shape,
-    pose_a: Transform,
-    b: &Shape,
-    pose_b: Transform,
-) -> ShapeDistance {
+pub fn shape_distance(a: &Shape, pose_a: Transform, b: &Shape, pose_b: Transform) -> ShapeDistance {
     if !pose_a.is_finite() || !pose_b.is_finite() {
         return ShapeDistance::intersecting();
     }
@@ -750,17 +742,29 @@ pub fn shape_distance(
         (Shape::Sphere { radius: ra }, Shape::Sphere { radius: rb }) => {
             ShapeDistance::from_signed(pose_a.translation.distance(pose_b.translation) - ra - rb)
         }
-        (Shape::Sphere { radius }, Shape::Capsule { radius: r, half_height }) => {
+        (
+            Shape::Sphere { radius },
+            Shape::Capsule {
+                radius: r,
+                half_height,
+            },
+        ) => {
             let (p, q) = capsule_segment(pose_b, *half_height);
             let center = pose_a.translation;
-            ShapeDistance::from_signed(center.distance(closest_point_on_segment(center, p, q)) - radius - r)
+            ShapeDistance::from_signed(
+                center.distance(closest_point_on_segment(center, p, q)) - radius - r,
+            )
         }
-        (Shape::Capsule { .. }, Shape::Sphere { .. }) => {
-            shape_distance(b, pose_b, a, pose_a)
-        }
+        (Shape::Capsule { .. }, Shape::Sphere { .. }) => shape_distance(b, pose_b, a, pose_a),
         (
-            Shape::Capsule { radius: ra, half_height: ha },
-            Shape::Capsule { radius: rb, half_height: hb },
+            Shape::Capsule {
+                radius: ra,
+                half_height: ha,
+            },
+            Shape::Capsule {
+                radius: rb,
+                half_height: hb,
+            },
         ) => {
             let (pa, qa) = capsule_segment(pose_a, *ha);
             let (pb, qb) = capsule_segment(pose_b, *hb);
@@ -773,27 +777,28 @@ pub fn shape_distance(
             let max = h;
             ShapeDistance::from_signed(point_aabb_distance(local, min, max) - radius)
         }
-        (Shape::Box { .. }, Shape::Sphere { .. }) => {
-            shape_distance(b, pose_b, a, pose_a)
-        }
+        (Shape::Box { .. }, Shape::Sphere { .. }) => shape_distance(b, pose_b, a, pose_a),
         (
-            Shape::Capsule { radius, half_height },
+            Shape::Capsule {
+                radius,
+                half_height,
+            },
             Shape::Box { half_extents },
         ) => {
             let h = *half_extents;
-            let local_a = pose_b.inverse_transform_point(
-                pose_a.transform_point(Vec3::new(0.0, 0.0, -*half_height)),
-            );
-            let local_b = pose_b.inverse_transform_point(
-                pose_a.transform_point(Vec3::new(0.0, 0.0, *half_height)),
-            );
-            ShapeDistance::from_signed(
-                segment_aabb_distance(local_a, local_b, -h, h) - radius,
-            )
+            let local_a = pose_b.inverse_transform_point(pose_a.transform_point(Vec3::new(
+                0.0,
+                0.0,
+                -*half_height,
+            )));
+            let local_b = pose_b.inverse_transform_point(pose_a.transform_point(Vec3::new(
+                0.0,
+                0.0,
+                *half_height,
+            )));
+            ShapeDistance::from_signed(segment_aabb_distance(local_a, local_b, -h, h) - radius)
         }
-        (Shape::Box { .. }, Shape::Capsule { .. }) => {
-            shape_distance(b, pose_b, a, pose_a)
-        }
+        (Shape::Box { .. }, Shape::Capsule { .. }) => shape_distance(b, pose_b, a, pose_a),
         (Shape::Box { half_extents: ha }, Shape::Box { half_extents: hb }) => {
             box_box_distance(pose_a, *ha, pose_b, *hb)
         }
@@ -856,7 +861,6 @@ impl Obb {
             + self.half[1] * self.axes[1].dot(axis).abs()
             + self.half[2] * self.axes[2].dot(axis).abs()
     }
-
 }
 
 fn box_box_distance(
@@ -957,19 +961,10 @@ mod tests {
     fn capsule_box_distance() {
         let capsule = Shape::capsule(0.1, 0.5);
         let cuboid = Shape::box_shape(Vec3::new(0.5, 0.5, 0.5));
-        let outside = shape_distance(
-            &capsule,
-            pose(0.0, 0.0, 0.0),
-            &cuboid,
-            pose(2.0, 0.0, 0.0),
-        );
+        let outside = shape_distance(&capsule, pose(0.0, 0.0, 0.0), &cuboid, pose(2.0, 0.0, 0.0));
         assert!(close(outside.distance, 1.4), "got {}", outside.distance);
-        let overlapping = shape_distance(
-            &capsule,
-            pose(0.0, 0.0, 0.0),
-            &cuboid,
-            pose(0.55, 0.0, 0.0),
-        );
+        let overlapping =
+            shape_distance(&capsule, pose(0.0, 0.0, 0.0), &cuboid, pose(0.55, 0.0, 0.0));
         assert!(overlapping.intersecting);
     }
 
@@ -1004,7 +999,12 @@ mod tests {
         let min = Vec3::splat(-0.5);
         let max = Vec3::splat(0.5);
         assert_eq!(
-            segment_aabb_distance(Vec3::new(-2.0, 0.0, 0.0), Vec3::new(2.0, 0.0, 0.0), min, max),
+            segment_aabb_distance(
+                Vec3::new(-2.0, 0.0, 0.0),
+                Vec3::new(2.0, 0.0, 0.0),
+                min,
+                max
+            ),
             0.0
         );
         assert!(close(
@@ -1017,12 +1017,7 @@ mod tests {
             0.5
         ));
         assert!(close(
-            segment_aabb_distance(
-                Vec3::new(2.0, 2.0, 0.0),
-                Vec3::new(2.0, 2.0, 2.0),
-                min,
-                max
-            ),
+            segment_aabb_distance(Vec3::new(2.0, 2.0, 0.0), Vec3::new(2.0, 2.0, 2.0), min, max),
             (1.5f64 * 1.5 + 1.5 * 1.5).sqrt()
         ));
         assert!(segment_aabb_intersects(
@@ -1038,9 +1033,18 @@ mod tests {
         let a = Vec3::new(0.0, 0.0, 0.0);
         let b = Vec3::new(1.0, 0.0, 0.0);
         let c = Vec3::new(0.0, 1.0, 0.0);
-        assert!(close(point_triangle_distance(Vec3::new(0.2, 0.2, 1.0), a, b, c), 1.0));
-        assert!(close(point_triangle_distance(Vec3::new(-1.0, 0.0, 0.0), a, b, c), 1.0));
-        assert!(close(point_triangle_distance(Vec3::new(0.5, 0.5, 0.0), a, b, c), 0.0));
+        assert!(close(
+            point_triangle_distance(Vec3::new(0.2, 0.2, 1.0), a, b, c),
+            1.0
+        ));
+        assert!(close(
+            point_triangle_distance(Vec3::new(-1.0, 0.0, 0.0), a, b, c),
+            1.0
+        ));
+        assert!(close(
+            point_triangle_distance(Vec3::new(0.5, 0.5, 0.0), a, b, c),
+            0.0
+        ));
         assert!(point_in_triangle(Vec3::new(0.1, 0.1, 0.0), a, b, c));
         assert!(!point_in_triangle(Vec3::new(1.0, 1.0, 0.0), a, b, c));
     }
@@ -1057,7 +1061,11 @@ mod tests {
             1.0
         ));
         assert_eq!(
-            segment_triangle_distance(Vec3::new(0.2, 0.2, -1.0), Vec3::new(0.2, 0.2, 1.0), triangle),
+            segment_triangle_distance(
+                Vec3::new(0.2, 0.2, -1.0),
+                Vec3::new(0.2, 0.2, 1.0),
+                triangle
+            ),
             0.0
         );
         assert!(segment_triangle_intersects(
@@ -1067,7 +1075,11 @@ mod tests {
         ));
         // Parallel above the interior with both endpoints outside.
         assert!(close(
-            segment_triangle_distance(Vec3::new(-1.0, 0.2, 1.0), Vec3::new(2.0, 0.2, 1.0), triangle),
+            segment_triangle_distance(
+                Vec3::new(-1.0, 0.2, 1.0),
+                Vec3::new(2.0, 0.2, 1.0),
+                triangle
+            ),
             1.0
         ));
     }
@@ -1159,8 +1171,14 @@ mod tests {
                         let forward = shape_distance(a, pa, b, pb);
                         let backward = shape_distance(b, pb, a, pa);
                         assert_eq!(forward.intersecting, backward.intersecting);
-                        assert!((forward.distance - backward.distance).abs() < 1e-7,
-                            "{:?} {:?} -> {} vs {}", a.kind(), b.kind(), forward.distance, backward.distance);
+                        assert!(
+                            (forward.distance - backward.distance).abs() < 1e-7,
+                            "{:?} {:?} -> {} vs {}",
+                            a.kind(),
+                            b.kind(),
+                            forward.distance,
+                            backward.distance
+                        );
                     }
                 }
             }
@@ -1184,6 +1202,9 @@ mod tests {
             Vec3::new(1.0, 1.0, 0.0),
         );
         assert!(close(a.distance(b), 1.0));
-        assert!(close(closest_point_on_segment(Vec3::new(2.0, 0.0, 0.0), Vec3::ZERO, Vec3::UNIT_X).x, 1.0));
+        assert!(close(
+            closest_point_on_segment(Vec3::new(2.0, 0.0, 0.0), Vec3::ZERO, Vec3::UNIT_X).x,
+            1.0
+        ));
     }
 }

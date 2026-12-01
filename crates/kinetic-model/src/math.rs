@@ -16,17 +16,37 @@ pub struct Vec3 {
 }
 
 impl Vec3 {
-    pub const ZERO: Vec3 = Vec3 { x: 0.0, y: 0.0, z: 0.0 };
-    pub const UNIT_X: Vec3 = Vec3 { x: 1.0, y: 0.0, z: 0.0 };
-    pub const UNIT_Y: Vec3 = Vec3 { x: 0.0, y: 1.0, z: 0.0 };
-    pub const UNIT_Z: Vec3 = Vec3 { x: 0.0, y: 0.0, z: 1.0 };
+    pub const ZERO: Vec3 = Vec3 {
+        x: 0.0,
+        y: 0.0,
+        z: 0.0,
+    };
+    pub const UNIT_X: Vec3 = Vec3 {
+        x: 1.0,
+        y: 0.0,
+        z: 0.0,
+    };
+    pub const UNIT_Y: Vec3 = Vec3 {
+        x: 0.0,
+        y: 1.0,
+        z: 0.0,
+    };
+    pub const UNIT_Z: Vec3 = Vec3 {
+        x: 0.0,
+        y: 0.0,
+        z: 1.0,
+    };
 
     pub const fn new(x: f64, y: f64, z: f64) -> Vec3 {
         Vec3 { x, y, z }
     }
 
     pub const fn splat(value: f64) -> Vec3 {
-        Vec3 { x: value, y: value, z: value }
+        Vec3 {
+            x: value,
+            y: value,
+            z: value,
+        }
     }
 
     pub fn dot(self, other: Vec3) -> f64 {
@@ -84,11 +104,19 @@ impl Vec3 {
     }
 
     pub fn min(self, other: Vec3) -> Vec3 {
-        Vec3::new(self.x.min(other.x), self.y.min(other.y), self.z.min(other.z))
+        Vec3::new(
+            self.x.min(other.x),
+            self.y.min(other.y),
+            self.z.min(other.z),
+        )
     }
 
     pub fn max(self, other: Vec3) -> Vec3 {
-        Vec3::new(self.x.max(other.x), self.y.max(other.y), self.z.max(other.z))
+        Vec3::new(
+            self.x.max(other.x),
+            self.y.max(other.y),
+            self.z.max(other.z),
+        )
     }
 
     pub fn max_component(self) -> f64 {
@@ -106,7 +134,11 @@ impl Vec3 {
     /// A vector orthogonal to `self`, or `None` for a degenerate input.
     pub fn any_orthogonal(self) -> Option<Vec3> {
         let axis = self.normalized()?;
-        let helper = if axis.x.abs() < 0.9 { Vec3::UNIT_X } else { Vec3::UNIT_Y };
+        let helper = if axis.x.abs() < 0.9 {
+            Vec3::UNIT_X
+        } else {
+            Vec3::UNIT_Y
+        };
         axis.cross(helper).normalized()
     }
 }
@@ -389,11 +421,7 @@ impl Mat3 {
 
     /// Maximum absolute difference against another matrix.
     pub fn max_abs_difference(self, other: Mat3) -> f64 {
-        let columns = [
-            (self.x - other.x),
-            (self.y - other.y),
-            (self.z - other.z),
-        ];
+        let columns = [(self.x - other.x), (self.y - other.y), (self.z - other.z)];
         columns
             .iter()
             .map(|v| v.abs().max_component())
@@ -457,7 +485,12 @@ pub struct Quat {
 }
 
 impl Quat {
-    pub const IDENTITY: Quat = Quat { w: 1.0, x: 0.0, y: 0.0, z: 0.0 };
+    pub const IDENTITY: Quat = Quat {
+        w: 1.0,
+        x: 0.0,
+        y: 0.0,
+        z: 0.0,
+    };
 
     pub const fn new(w: f64, x: f64, y: f64, z: f64) -> Quat {
         Quat { w, x, y, z }
@@ -701,7 +734,10 @@ impl Transform {
     };
 
     pub const fn new(rotation: Mat3, translation: Vec3) -> Transform {
-        Transform { rotation, translation }
+        Transform {
+            rotation,
+            translation,
+        }
     }
 
     pub fn from_translation(translation: Vec3) -> Transform {
@@ -801,7 +837,10 @@ impl Pose {
     };
 
     pub const fn new(position: Vec3, orientation: Quat) -> Pose {
-        Pose { position, orientation }
+        Pose {
+            position,
+            orientation,
+        }
     }
 
     pub fn from_xyz_rpy(x: f64, y: f64, z: f64, roll: f64, pitch: f64, yaw: f64) -> Pose {
@@ -921,7 +960,12 @@ mod tests {
 
     #[test]
     fn orthogonal_helper_is_orthogonal() {
-        for axis in [Vec3::UNIT_X, Vec3::UNIT_Y, Vec3::UNIT_Z, Vec3::new(1.0, 1.0, 0.5)] {
+        for axis in [
+            Vec3::UNIT_X,
+            Vec3::UNIT_Y,
+            Vec3::UNIT_Z,
+            Vec3::new(1.0, 1.0, 0.5),
+        ] {
             let orthogonal = axis.any_orthogonal().expect("nonzero");
             assert!(orthogonal.dot(axis).abs() < 1e-12);
             assert!((orthogonal.norm() - 1.0).abs() < 1e-12);
@@ -965,10 +1009,7 @@ mod tests {
         assert!(close(rotated.x, 0.0) && close(rotated.y, 1.0));
         assert_eq!(Mat3::from_axis_angle(Vec3::ZERO, 1.0), Mat3::IDENTITY);
         assert_eq!(Mat3::try_from_axis_angle(Vec3::ZERO, 1.0), None);
-        assert_eq!(
-            Mat3::try_from_axis_angle(Vec3::UNIT_X, f64::NAN),
-            None
-        );
+        assert_eq!(Mat3::try_from_axis_angle(Vec3::UNIT_X, f64::NAN), None);
     }
 
     #[test]
@@ -985,7 +1026,10 @@ mod tests {
         let rotation = Mat3::from_euler_rpy(-0.4, 0.2, 2.1);
         let inverse = rotation.inverse().expect("rotation invertible");
         assert_matrix_close(rotation * inverse, Mat3::IDENTITY);
-        assert_eq!(Mat3::from_cols(Vec3::ZERO, Vec3::UNIT_Y, Vec3::UNIT_Z).inverse(), None);
+        assert_eq!(
+            Mat3::from_cols(Vec3::ZERO, Vec3::UNIT_Y, Vec3::UNIT_Z).inverse(),
+            None
+        );
     }
 
     #[test]
@@ -1091,7 +1135,8 @@ mod tests {
         assert!(a.slerp(b, 0.0).angle_to(a) < 1e-12);
         assert!(a.slerp(b, 1.0).angle_to(b) < 1e-12);
         let middle = a.slerp(b, 0.5);
-        let expected = Quat::from_axis_angle(Vec3::UNIT_Z, std::f64::consts::FRAC_PI_4).expect("mid");
+        let expected =
+            Quat::from_axis_angle(Vec3::UNIT_Z, std::f64::consts::FRAC_PI_4).expect("mid");
         assert!(middle.angle_to(expected) < 1e-12);
         let far = b.slerp(a, 0.5);
         assert!(far.angle_to(expected) < 1e-12);
@@ -1108,27 +1153,29 @@ mod tests {
 
     #[test]
     fn transform_composition_and_inverse() {
-        let a = Transform::from_axis_angle(Vec3::UNIT_Z, 0.6, Vec3::new(1.0, 2.0, 0.5))
-            .expect("a");
-        let b = Transform::from_axis_angle(Vec3::UNIT_X, -0.3, Vec3::new(-0.5, 0.25, 1.0))
-            .expect("b");
+        let a = Transform::from_axis_angle(Vec3::UNIT_Z, 0.6, Vec3::new(1.0, 2.0, 0.5)).expect("a");
+        let b =
+            Transform::from_axis_angle(Vec3::UNIT_X, -0.3, Vec3::new(-0.5, 0.25, 1.0)).expect("b");
         let point = Vec3::new(0.2, -0.4, 0.7);
-        assert!(a
-            .compose(b)
-            .transform_point(point)
-            .distance(a.transform_point(b.transform_point(point)))
-            < 1e-12);
-        assert!(a
-            .inverse()
-            .transform_point(a.transform_point(point))
-            .distance(point)
-            < 1e-12);
-        assert!(a
-            .try_inverse()
-            .expect("invertible")
-            .transform_point(a.transform_point(point))
-            .distance(point)
-            < 1e-12);
+        assert!(
+            a.compose(b)
+                .transform_point(point)
+                .distance(a.transform_point(b.transform_point(point)))
+                < 1e-12
+        );
+        assert!(
+            a.inverse()
+                .transform_point(a.transform_point(point))
+                .distance(point)
+                < 1e-12
+        );
+        assert!(
+            a.try_inverse()
+                .expect("invertible")
+                .transform_point(a.transform_point(point))
+                .distance(point)
+                < 1e-12
+        );
         assert!(a.transform_point(Vec3::ZERO).distance(a.translation) < 1e-12);
     }
 
@@ -1158,10 +1205,6 @@ mod tests {
         assert!(Transform::IDENTITY.is_finite());
         let bad = Transform::new(Mat3::IDENTITY, Vec3::new(f64::NAN, 0.0, 0.0));
         assert!(!bad.is_finite());
-        assert!(!Pose::new(
-            Vec3::ZERO,
-            Quat::new(f64::INFINITY, 0.0, 0.0, 0.0)
-        )
-        .is_finite());
+        assert!(!Pose::new(Vec3::ZERO, Quat::new(f64::INFINITY, 0.0, 0.0, 0.0)).is_finite());
     }
 }

@@ -182,14 +182,26 @@ impl PlannerSpec {
             ("max_nodes".into(), Json::from(self.max_nodes)),
             ("step_size".into(), Json::number(self.step_size)),
             ("goal_bias".into(), Json::number(self.goal_bias)),
-            ("goal_connect_radius".into(), Json::number(self.goal_connect_radius)),
+            (
+                "goal_connect_radius".into(),
+                Json::number(self.goal_connect_radius),
+            ),
             ("samples".into(), Json::from(self.samples)),
             ("neighbors".into(), Json::from(self.neighbors)),
             ("rewire_radius".into(), Json::number(self.rewire_radius)),
             ("extra_iterations".into(), Json::from(self.extra_iterations)),
-            ("smooth_iterations".into(), Json::from(self.smooth_iterations)),
-            ("velocity_fraction".into(), Json::number(self.velocity_fraction)),
-            ("acceleration_fraction".into(), Json::number(self.acceleration_fraction)),
+            (
+                "smooth_iterations".into(),
+                Json::from(self.smooth_iterations),
+            ),
+            (
+                "velocity_fraction".into(),
+                Json::number(self.velocity_fraction),
+            ),
+            (
+                "acceleration_fraction".into(),
+                Json::number(self.acceleration_fraction),
+            ),
         ])
     }
 }
@@ -279,8 +291,8 @@ impl SceneSpec {
                 robot, BUILTIN_ROBOTS
             )));
         }
-        let robot_model = builtin_robot(&robot)
-            .ok_or_else(|| SceneError::new("built-in robot unavailable"))?;
+        let robot_model =
+            builtin_robot(&robot).ok_or_else(|| SceneError::new("built-in robot unavailable"))?;
         let name = string_field(value, "name", Some(&robot)).unwrap_or_else(|_| robot.clone());
         let q = if value.get("q").is_some() {
             number_array(value.get("q"), "q", robot_model.dof())?
@@ -304,7 +316,9 @@ impl SceneSpec {
                     "scene must not contain both goal_q and goal_pose",
                 ))
             }
-            (Some(goal), None) => GoalSpec::Joints(number_array(Some(goal), "goal_q", robot_model.dof())?),
+            (Some(goal), None) => {
+                GoalSpec::Joints(number_array(Some(goal), "goal_q", robot_model.dof())?)
+            }
             (None, Some(goal)) => GoalSpec::Pose(parse_pose(goal, "goal_pose")?),
             (None, None) => {
                 if let Some(default) = default_config(&robot) {
@@ -403,10 +417,9 @@ impl SceneSpec {
             if obstacle.name.is_empty() || obstacle.name.len() > 128 {
                 return Err(SceneError::new("obstacle name must be 1..128 bytes"));
             }
-            obstacle
-                .shape
-                .validate()
-                .map_err(|error| SceneError::new(format!("obstacle `{}`: {}", obstacle.name, error.message)))?;
+            obstacle.shape.validate().map_err(|error| {
+                SceneError::new(format!("obstacle `{}`: {}", obstacle.name, error.message))
+            })?;
             if !obstacle.pose.is_finite() || !obstacle.velocity.is_finite() {
                 return Err(SceneError::new(format!(
                     "obstacle `{}` pose or velocity is not finite",
@@ -426,7 +439,10 @@ impl SceneSpec {
         let mut entries = vec![
             ("name".into(), Json::from(self.name.as_str())),
             ("robot".into(), Json::from(self.robot.as_str())),
-            ("q".into(), Json::array(self.q.iter().map(|value| Json::number(*value)).collect())),
+            (
+                "q".into(),
+                Json::array(self.q.iter().map(|value| Json::number(*value)).collect()),
+            ),
             (
                 "obstacles".into(),
                 Json::array(self.obstacles.iter().map(ObstacleSpec::to_value).collect()),
@@ -563,8 +579,7 @@ fn validate_planner(planner: &PlannerSpec) -> Result<(), SceneError> {
     if !planner.rewire_radius.is_finite() || planner.rewire_radius <= 0.0 {
         return Err(SceneError::new("rewire_radius must be positive"));
     }
-    if !planner.velocity_fraction.is_finite()
-        || !(0.01..=1.0).contains(&planner.velocity_fraction)
+    if !planner.velocity_fraction.is_finite() || !(0.01..=1.0).contains(&planner.velocity_fraction)
     {
         return Err(SceneError::new("velocity_fraction must be in [0.01, 1]"));
     }
@@ -603,9 +618,9 @@ fn number_array(value: Option<&Json>, name: &str, length: usize) -> Result<Vec<f
     }
     let mut output = Vec::with_capacity(length);
     for (index, item) in array.iter().enumerate() {
-        let number = item
-            .as_f64()
-            .ok_or_else(|| SceneError::new(format!("{}[{}] must be a finite number", name, index)))?;
+        let number = item.as_f64().ok_or_else(|| {
+            SceneError::new(format!("{}[{}] must be a finite number", name, index))
+        })?;
         output.push(number);
     }
     Ok(output)
@@ -633,7 +648,9 @@ pub(crate) fn parse_pose(value: &Json, name: &str) -> Result<Pose, SceneError> {
         quaternion(value.get("orientation"), &format!("{}.orientation", name))?
     } else if value.get("rpy").is_some() {
         let rpy = number_array(value.get("rpy"), &format!("{}.rpy", name), 3)?;
-        Quat::from_mat3(kinetic_model::math::Mat3::from_euler_rpy(rpy[0], rpy[1], rpy[2]))
+        Quat::from_mat3(kinetic_model::math::Mat3::from_euler_rpy(
+            rpy[0], rpy[1], rpy[2],
+        ))
     } else {
         Quat::IDENTITY
     };
@@ -674,8 +691,11 @@ fn parse_obstacle(value: &Json, index: usize) -> Result<ObstacleSpec, SceneError
     let pose = if let Some(pose) = value.get("pose") {
         Transform::from_pose(parse_pose(pose, &format!("obstacle `{}` pose", name))?)
     } else {
-        let position = vector3(value.get("position"), &format!("obstacle `{}` position", name))
-            .unwrap_or(Vec3::ZERO);
+        let position = vector3(
+            value.get("position"),
+            &format!("obstacle `{}` position", name),
+        )
+        .unwrap_or(Vec3::ZERO);
         let rotation = if value.get("orientation").is_some() {
             quaternion(
                 value.get("orientation"),
@@ -683,14 +703,19 @@ fn parse_obstacle(value: &Json, index: usize) -> Result<ObstacleSpec, SceneError
             )?
         } else if value.get("rpy").is_some() {
             let rpy = number_array(value.get("rpy"), &format!("obstacle `{}` rpy", name), 3)?;
-            Quat::from_mat3(kinetic_model::math::Mat3::from_euler_rpy(rpy[0], rpy[1], rpy[2]))
+            Quat::from_mat3(kinetic_model::math::Mat3::from_euler_rpy(
+                rpy[0], rpy[1], rpy[2],
+            ))
         } else {
             Quat::IDENTITY
         };
         Transform::from_pose(Pose::new(position, rotation))
     };
     let velocity = if value.get("velocity").is_some() {
-        vector3(value.get("velocity"), &format!("obstacle `{}` velocity", name))?
+        vector3(
+            value.get("velocity"),
+            &format!("obstacle `{}` velocity", name),
+        )?
     } else {
         Vec3::ZERO
     };
@@ -779,10 +804,7 @@ fn parse_shape(value: &Json, obstacle_name: &str) -> Result<Shape, SceneError> {
                 .map_err(|error| SceneError::new(format!("mesh: {}", error.message)))?;
             Ok(Shape::mesh(mesh))
         }
-        _ => Err(SceneError::new(format!(
-            "unknown shape kind `{}`",
-            kind
-        ))),
+        _ => Err(SceneError::new(format!("unknown shape kind `{}`", kind))),
     }
 }
 
@@ -885,7 +907,9 @@ fn parse_planner(value: &Json) -> Result<PlannerSpec, SceneError> {
                 .as_f64()
                 .ok_or_else(|| SceneError::new("planner.seed must be a number"))?;
             if number < 0.0 || number > 9_007_199_254_740_991.0 || number.fract() != 0.0 {
-                return Err(SceneError::new("planner.seed must be a safe non-negative integer"));
+                return Err(SceneError::new(
+                    "planner.seed must be a safe non-negative integer",
+                ));
             }
             number as u64
         }

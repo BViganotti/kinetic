@@ -163,7 +163,11 @@ pub fn read_request<R: Read>(reader: &mut R) -> Result<Request, HttpError> {
             Some((name, value)) => (name.trim(), value.trim()),
             None => return Err(HttpError::new("malformed header line")),
         };
-        if name.is_empty() || !name.bytes().all(|byte| byte.is_ascii_alphanumeric() || byte == b'-') {
+        if name.is_empty()
+            || !name
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
+        {
             return Err(HttpError::new("invalid header name"));
         }
         headers.push((name.to_ascii_lowercase(), value.to_owned()));
@@ -341,7 +345,11 @@ impl Response {
 }
 
 /// Writes a response. HEAD requests omit the body but keep the length.
-pub fn write_response<W: Write>(writer: &mut W, response: &Response, head_only: bool) -> io::Result<()> {
+pub fn write_response<W: Write>(
+    writer: &mut W,
+    response: &Response,
+    head_only: bool,
+) -> io::Result<()> {
     write!(
         writer,
         "HTTP/1.1 {} {}\r\n",
@@ -386,7 +394,8 @@ mod tests {
 
     #[test]
     fn parses_get_with_query() {
-        let raw = "GET /api/scene?token=abc%20def&x=1 HTTP/1.1\r\nHost: localhost\r\nX-Test: yes\r\n\r\n";
+        let raw =
+            "GET /api/scene?token=abc%20def&x=1 HTTP/1.1\r\nHost: localhost\r\nX-Test: yes\r\n\r\n";
         let request = read_request(&mut Cursor::new(raw.as_bytes())).expect("request");
         assert_eq!(request.method, Method::Get);
         assert_eq!(request.path, "/api/scene");
@@ -415,7 +424,11 @@ mod tests {
             "GET relative HTTP/1.1\r\n\r\n",
         ];
         for raw in cases {
-            assert!(read_request(&mut Cursor::new(raw.as_bytes())).is_err(), "accepted {}", raw);
+            assert!(
+                read_request(&mut Cursor::new(raw.as_bytes())).is_err(),
+                "accepted {}",
+                raw
+            );
         }
     }
 

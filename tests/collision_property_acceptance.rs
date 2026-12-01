@@ -26,12 +26,20 @@ fn random_shape(rng: &mut Rng) -> Shape {
 }
 
 fn random_pose(rng: &mut Rng) -> Transform {
-    let axis = Vec3::new(rng.range(-1.0, 1.0), rng.range(-1.0, 1.0), rng.range(-1.0, 1.0));
+    let axis = Vec3::new(
+        rng.range(-1.0, 1.0),
+        rng.range(-1.0, 1.0),
+        rng.range(-1.0, 1.0),
+    );
     let angle = rng.range(-3.1, 3.1);
     Transform::from_axis_angle(
         axis,
         angle,
-        Vec3::new(rng.range(-2.0, 2.0), rng.range(-2.0, 2.0), rng.range(-1.0, 2.0)),
+        Vec3::new(
+            rng.range(-2.0, 2.0),
+            rng.range(-2.0, 2.0),
+            rng.range(-1.0, 2.0),
+        ),
     )
     .unwrap_or(Transform::IDENTITY)
 }

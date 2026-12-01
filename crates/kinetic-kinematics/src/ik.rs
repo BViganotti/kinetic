@@ -8,8 +8,8 @@ use crate::error::KinematicsError;
 use crate::fk::{check_config, fk};
 use crate::jacobian::{jacobian, Jacobian};
 use kinetic_model::math::{wrap_angle, Pose, Quat, Vec3};
-use kinetic_model::robot::Robot;
 use kinetic_model::rng::Rng;
+use kinetic_model::robot::Robot;
 
 /// Inverse-kinematics solver settings.
 #[derive(Clone, Copy, Debug)]
@@ -237,11 +237,7 @@ pub fn solve_home(
     solve(robot, target, &robot.home(), options)
 }
 
-fn pose_error(
-    robot: &Robot,
-    q: &[f64],
-    target: Pose,
-) -> Result<PoseError, KinematicsError> {
+fn pose_error(robot: &Robot, q: &[f64], target: Pose) -> Result<PoseError, KinematicsError> {
     let current = fk(robot, q)?.ee_pose;
     let current_orientation = Quat::from_mat3(current.rotation);
     let relative = target.orientation * current_orientation.conjugate();
@@ -343,8 +339,8 @@ fn solve6(mut matrix: [[f64; 6]; 6], mut rhs: [f64; 6]) -> Option<[f64; 6]> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use kinetic_model::robots;
     use kinetic_model::rng::Rng;
+    use kinetic_model::robots;
 
     fn options() -> IkOptions {
         IkOptions {
@@ -409,8 +405,16 @@ mod tests {
     fn reports_unreachable_targets_without_claiming_success() {
         let robot = robots::arm6();
         let target = Pose::from_xyz_rpy(50.0, 0.0, 50.0, 0.0, 0.0, 0.0);
-        let solution = solve_home(&robot, target, IkOptions { max_iterations: 20, restarts: 1, ..options() })
-            .expect("solve returns a solution");
+        let solution = solve_home(
+            &robot,
+            target,
+            IkOptions {
+                max_iterations: 20,
+                restarts: 1,
+                ..options()
+            },
+        )
+        .expect("solve returns a solution");
         assert!(!solution.success);
         assert!(solution.position_error > 1.0);
     }

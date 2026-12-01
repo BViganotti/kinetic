@@ -7,9 +7,9 @@
 use kinetic_collision::{CollisionOptions, CollisionWorld, WorldObject};
 use kinetic_model::geometry::Shape;
 use kinetic_model::math::{Transform, Vec3};
+use kinetic_model::rng::Rng;
 use kinetic_model::robot::Robot;
 use kinetic_model::robots;
-use kinetic_model::rng::Rng;
 use kinetic_plan::rrt::{plan as plan_rrt, RrtOptions};
 use kinetic_plan::space::{CollisionSpace, MotionSpace};
 use kinetic_plan::trajectory::{time_parameterize, TimeOptions};
@@ -27,7 +27,13 @@ impl BaseSpace {
         let limits = robot.limits();
         let lower = [limits[0].lower, limits[1].lower];
         let upper = [limits[0].upper, limits[1].upper];
-        BaseSpace { inner, robot, fixed, lower, upper }
+        BaseSpace {
+            inner,
+            robot,
+            fixed,
+            lower,
+            upper,
+        }
     }
 
     fn full(&self, q: &[f64]) -> Vec<f64> {
@@ -39,9 +45,15 @@ impl BaseSpace {
 }
 
 impl MotionSpace for BaseSpace {
-    fn dimension(&self) -> usize { 2 }
-    fn lower(&self) -> &[f64] { &self.lower }
-    fn upper(&self) -> &[f64] { &self.upper }
+    fn dimension(&self) -> usize {
+        2
+    }
+    fn lower(&self) -> &[f64] {
+        &self.lower
+    }
+    fn upper(&self) -> &[f64] {
+        &self.upper
+    }
     fn is_valid(&self, q: &[f64]) -> bool {
         if q.len() != 2 || q.iter().any(|value| !value.is_finite()) {
             return false;
@@ -75,10 +87,14 @@ fn five_hundred_planning_queries_are_valid() {
         .expect("crate"),
     ];
     let world = CollisionWorld::new(objects).expect("world");
-    let inner = CollisionSpace::new(robot.clone(), world, CollisionOptions {
-        margin: 0.01,
-        ..CollisionOptions::default()
-    });
+    let inner = CollisionSpace::new(
+        robot.clone(),
+        world,
+        CollisionOptions {
+            margin: 0.01,
+            ..CollisionOptions::default()
+        },
+    );
     let fixed = robots::default_config("mobile").expect("default q");
     let mut space = BaseSpace::new(inner, robot.clone(), fixed);
     let mut rng = Rng::new(0x5_0500_1234);
@@ -86,14 +102,8 @@ fn five_hundred_planning_queries_are_valid() {
     let mut nontrivial = 0usize;
     let mut failures = Vec::new();
     for index in 0..500u64 {
-        let start = vec![
-            rng.range(-1.25, -0.95),
-            rng.range(-0.3, 0.3),
-        ];
-        let goal = vec![
-            rng.range(0.95, 1.25),
-            rng.range(-0.3, 0.3),
-        ];
+        let start = vec![rng.range(-1.25, -0.95), rng.range(-0.3, 0.3)];
+        let goal = vec![rng.range(0.95, 1.25), rng.range(-0.3, 0.3)];
         if !space.is_valid(&start) || !space.is_valid(&goal) {
             failures.push((index, "endpoint invalid".to_owned()));
             continue;
@@ -136,8 +146,7 @@ fn five_hundred_planning_queries_are_valid() {
             nontrivial += 1;
         }
         let path_valid = space.path_is_valid(&result.path, 0.02);
-        let endpoints_ok = result.path.first() == Some(&start)
-            && result.path.last() == Some(&goal);
+        let endpoints_ok = result.path.first() == Some(&start) && result.path.last() == Some(&goal);
         let limits_ok = result.path.iter().all(|q| {
             let full = space.full(q);
             robot.validate_config(&full).is_ok()
@@ -145,7 +154,10 @@ fn five_hundred_planning_queries_are_valid() {
         if !path_valid || !endpoints_ok || !limits_ok {
             failures.push((
                 index,
-                format!("invalid path valid={} ends={} limits={}", path_valid, endpoints_ok, limits_ok),
+                format!(
+                    "invalid path valid={} ends={} limits={}",
+                    path_valid, endpoints_ok, limits_ok
+                ),
             ));
             continue;
         }
@@ -172,5 +184,9 @@ fn five_hundred_planning_queries_are_valid() {
         eprintln!("first failures: {:?}", &failures[..failures.len().min(10)]);
     }
     assert_eq!(successful, 500, "planning failures: {}", failures.len());
-    assert!(nontrivial >= 450, "only {} queries exercised tree growth", nontrivial);
+    assert!(
+        nontrivial >= 450,
+        "only {} queries exercised tree growth",
+        nontrivial
+    );
 }

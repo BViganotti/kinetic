@@ -1,7 +1,7 @@
 //! HTTP parser edge cases and bounded malformed-request behavior.
 
-use kinetic_studio::http::{read_request, MAX_BODY_BYTES, MAX_HEADER_BYTES};
 use kinetic_model::rng::Rng;
+use kinetic_studio::http::{read_request, MAX_BODY_BYTES, MAX_HEADER_BYTES};
 use std::io::Cursor;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 

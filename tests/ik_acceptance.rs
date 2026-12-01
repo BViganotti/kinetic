@@ -1,8 +1,8 @@
 //! Acceptance: 1,000 reachable IK targets must converge to tight residuals.
 
 use kinetic_kinematics::{fk, solve_home, IkOptions};
-use kinetic_model::robots;
 use kinetic_model::rng::Rng;
+use kinetic_model::robots;
 
 #[test]
 fn thousand_ik_targets_converge_below_one_micrometer_and_microradian() {
@@ -29,7 +29,10 @@ fn thousand_ik_targets_converge_below_one_micrometer_and_microradian() {
             let margin = (limit.upper - limit.lower) * 0.03;
             q[joint] = rng.range(limit.lower + margin, limit.upper - margin);
         }
-        let target = fk(&robot, &q).expect("forward kinematics").ee_pose.to_pose();
+        let target = fk(&robot, &q)
+            .expect("forward kinematics")
+            .ee_pose
+            .to_pose();
         let solution = solve_home(&robot, target, options).expect("solver");
         if solution.success && solution.residual() < 1e-6 {
             solved += 1;

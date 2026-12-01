@@ -28,7 +28,10 @@ fn main() {
     println!("scene: {}", scenario.spec.name);
     println!("success: {}", result.success);
     println!("message: {}", result.message);
-    println!("path waypoints: {}", result.smooth.as_ref().map(|s| s.path.len()).unwrap_or(0));
+    println!(
+        "path waypoints: {}",
+        result.smooth.as_ref().map(|s| s.path.len()).unwrap_or(0)
+    );
     if let Some(validation) = &result.trajectory_validation {
         println!(
             "trajectory valid={} velocity_ratio={:.3} acceleration_ratio={:.3}",
@@ -36,7 +39,11 @@ fn main() {
         );
     }
     if let Some(trajectory) = &result.trajectory {
-        println!("duration: {:.3}s, samples: {}", trajectory.duration, trajectory.len());
+        println!(
+            "duration: {:.3}s, samples: {}",
+            trajectory.duration,
+            trajectory.len()
+        );
     }
     println!(
         "joint limits: {}",

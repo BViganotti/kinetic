@@ -133,7 +133,10 @@ fn stitch(
     let mut current = start.to_vec();
     for stage in targets {
         if !stage.reached {
-            return Err(format!("stage `{}` did not reach its IK target", stage.name));
+            return Err(format!(
+                "stage `{}` did not reach its IK target",
+                stage.name
+            ));
         }
         if space.distance(&current, &stage.q) <= 1e-9 {
             continue;
@@ -259,24 +262,36 @@ pub fn pick_place(
     let orientation = down_orientation();
     let height = options.approach_height;
     let targets = [
-        ("approach_pick", Pose::new(object + Vec3::new(0.0, 0.0, height), orientation)),
+        (
+            "approach_pick",
+            Pose::new(object + Vec3::new(0.0, 0.0, height), orientation),
+        ),
         ("grasp", Pose::new(object, orientation)),
-        ("lift", Pose::new(object + Vec3::new(0.0, 0.0, height), orientation)),
-        ("approach_place", Pose::new(place + Vec3::new(0.0, 0.0, height), orientation)),
+        (
+            "lift",
+            Pose::new(object + Vec3::new(0.0, 0.0, height), orientation),
+        ),
+        (
+            "approach_place",
+            Pose::new(place + Vec3::new(0.0, 0.0, height), orientation),
+        ),
         ("place", Pose::new(place, orientation)),
-        ("retreat", Pose::new(place + Vec3::new(0.0, 0.0, height), orientation)),
+        (
+            "retreat",
+            Pose::new(place + Vec3::new(0.0, 0.0, height), orientation),
+        ),
     ];
     let mut stages = Vec::new();
     let mut current = start.to_vec();
     for (name, pose) in targets {
         let (stage, reached) = solve_stage(&robot, &current, name, pose, &options);
         let reached = reached && space.is_valid(&stage.q);
-        stages.push(TaskStage {
-            reached,
-            ..stage
-        });
+        stages.push(TaskStage { reached, ..stage });
         if !reached {
-            return TaskResult::failure(format!("stage `{}` is unreachable or in collision", name), stages);
+            return TaskResult::failure(
+                format!("stage `{}` is unreachable or in collision", name),
+                stages,
+            );
         }
         current = stages.last().expect("stage").q.clone();
         if stages.len() >= MAX_TASK_STAGES {
@@ -318,10 +333,7 @@ pub fn follow_path(
             &options,
         );
         let reached = reached && space.is_valid(&stage.q);
-        stages.push(TaskStage {
-            reached,
-            ..stage
-        });
+        stages.push(TaskStage { reached, ..stage });
         if !reached {
             return TaskResult::failure(format!("waypoint {} is unreachable", index), stages);
         }
@@ -422,21 +434,25 @@ mod tests {
         let robot = robots::arm6();
         let mut space = CollisionSpace::from_robot(robot.clone());
         assert!(!reach(&mut space, &[], Pose::IDENTITY, options()).success);
-        assert!(!reach(
-            &mut space,
-            &robot.home(),
-            Pose::new(Vec3::splat(f64::NAN), Quat::IDENTITY),
-            options()
-        )
-        .success);
+        assert!(
+            !reach(
+                &mut space,
+                &robot.home(),
+                Pose::new(Vec3::splat(f64::NAN), Quat::IDENTITY),
+                options()
+            )
+            .success
+        );
         assert!(!follow_path(&mut space, &robot.home(), &[], options()).success);
-        assert!(!pick_place(
-            &mut space,
-            &robot.home(),
-            Vec3::splat(f64::NAN),
-            Vec3::ZERO,
-            options()
-        )
-        .success);
+        assert!(
+            !pick_place(
+                &mut space,
+                &robot.home(),
+                Vec3::splat(f64::NAN),
+                Vec3::ZERO,
+                options()
+            )
+            .success
+        );
     }
 }

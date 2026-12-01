@@ -301,12 +301,18 @@ impl Mesh {
             Vec3::new(-h.x, h.y, h.z),
         ];
         let triangles = vec![
-            [0, 2, 1], [0, 3, 2],
-            [4, 5, 6], [4, 6, 7],
-            [0, 1, 5], [0, 5, 4],
-            [1, 2, 6], [1, 6, 5],
-            [2, 3, 7], [2, 7, 6],
-            [3, 0, 4], [3, 4, 7],
+            [0, 2, 1],
+            [0, 3, 2],
+            [4, 5, 6],
+            [4, 6, 7],
+            [0, 1, 5],
+            [0, 5, 4],
+            [1, 2, 6],
+            [1, 6, 5],
+            [2, 3, 7],
+            [2, 7, 6],
+            [3, 0, 4],
+            [3, 4, 7],
         ];
         Mesh::new(vertices, triangles)
     }
@@ -367,9 +373,7 @@ impl Shape {
                     return Err(ModelError::new("capsule radius must be positive"));
                 }
                 if !half_height.is_finite() || *half_height < 0.0 {
-                    return Err(ModelError::new(
-                        "capsule half height must be non-negative",
-                    ));
+                    return Err(ModelError::new("capsule half height must be non-negative"));
                 }
             }
             Shape::Box { half_extents } => {
@@ -389,9 +393,7 @@ impl Shape {
     /// Local bounds in the shape frame.
     pub fn local_bounds(&self) -> Aabb {
         match self {
-            Shape::Sphere { radius } => {
-                Aabb::from_center_half(Vec3::ZERO, Vec3::splat(*radius))
-            }
+            Shape::Sphere { radius } => Aabb::from_center_half(Vec3::ZERO, Vec3::splat(*radius)),
             Shape::Capsule {
                 radius,
                 half_height,
@@ -539,8 +541,9 @@ mod tests {
     #[test]
     fn aabb_transform_rotates_corners() {
         let box_bounds = Aabb::new(Vec3::new(0.0, 0.0, 0.0), Vec3::new(2.0, 1.0, 1.0));
-        let transform = Transform::from_axis_angle(Vec3::UNIT_Z, std::f64::consts::FRAC_PI_2, Vec3::ZERO)
-            .expect("rotation");
+        let transform =
+            Transform::from_axis_angle(Vec3::UNIT_Z, std::f64::consts::FRAC_PI_2, Vec3::ZERO)
+                .expect("rotation");
         let transformed = box_bounds.transformed(transform);
         assert!(close(transformed.min.x, -1.0));
         assert!(close(transformed.max.x, 0.0));
@@ -573,8 +576,12 @@ mod tests {
         assert!(Shape::sphere(0.0).validate().is_err());
         assert!(Shape::sphere(-1.0).validate().is_err());
         assert!(Shape::capsule(0.1, -0.1).validate().is_err());
-        assert!(Shape::box_shape(Vec3::new(0.0, 1.0, 1.0)).validate().is_err());
-        assert!(Shape::box_shape(Vec3::new(f64::NAN, 1.0, 1.0)).validate().is_err());
+        assert!(Shape::box_shape(Vec3::new(0.0, 1.0, 1.0))
+            .validate()
+            .is_err());
+        assert!(Shape::box_shape(Vec3::new(f64::NAN, 1.0, 1.0))
+            .validate()
+            .is_err());
         assert!(Shape::sphere(0.1).validate().is_ok());
     }
 

@@ -97,7 +97,9 @@ impl Camera {
             .unwrap_or(Vec3::UNIT_Y);
         let distance = radius * 2.9 + 0.9;
         let eye = center + direction * distance;
-        let forward = (center - eye).normalized().unwrap_or(Vec3::new(0.0, 1.0, 0.0));
+        let forward = (center - eye)
+            .normalized()
+            .unwrap_or(Vec3::new(0.0, 1.0, 0.0));
         let mut right = forward.cross(Vec3::UNIT_Z);
         if right.norm_squared() < 1e-9 {
             right = forward.cross(Vec3::UNIT_Y);
@@ -204,9 +206,15 @@ impl Raster {
     }
 
     fn rasterize(&mut self, triangle: Triangle, camera: &Camera) {
-        let Some(p0) = camera.project(triangle.a) else { return };
-        let Some(p1) = camera.project(triangle.b) else { return };
-        let Some(p2) = camera.project(triangle.c) else { return };
+        let Some(p0) = camera.project(triangle.a) else {
+            return;
+        };
+        let Some(p1) = camera.project(triangle.b) else {
+            return;
+        };
+        let Some(p2) = camera.project(triangle.c) else {
+            return;
+        };
         let area = edge(p0, p1, (p2.0, p2.1));
         if area.abs() < 1e-9 {
             return;
@@ -227,9 +235,15 @@ impl Raster {
             .unwrap_or(Vec3::UNIT_Z);
         let lighting = (0.36 + 0.64 * normal.dot(light).abs()).clamp(0.2, 1.0);
         let base = [
-            (triangle.color[0] as f64 * lighting).round().clamp(0.0, 255.0) as u8,
-            (triangle.color[1] as f64 * lighting).round().clamp(0.0, 255.0) as u8,
-            (triangle.color[2] as f64 * lighting).round().clamp(0.0, 255.0) as u8,
+            (triangle.color[0] as f64 * lighting)
+                .round()
+                .clamp(0.0, 255.0) as u8,
+            (triangle.color[1] as f64 * lighting)
+                .round()
+                .clamp(0.0, 255.0) as u8,
+            (triangle.color[2] as f64 * lighting)
+                .round()
+                .clamp(0.0, 255.0) as u8,
         ];
         for y in min_y..max_y {
             for x in min_x..max_x {
@@ -259,8 +273,12 @@ impl Raster {
     }
 
     fn draw_line(&mut self, line: Line, camera: &Camera) {
-        let Some(p0) = camera.project(line.a) else { return };
-        let Some(p1) = camera.project(line.b) else { return };
+        let Some(p0) = camera.project(line.a) else {
+            return;
+        };
+        let Some(p1) = camera.project(line.b) else {
+            return;
+        };
         let dx = p1.0 - p0.0;
         let dy = p1.1 - p0.1;
         let steps = dx.abs().max(dy.abs()).ceil().clamp(1.0, 4_096.0) as usize;
@@ -359,12 +377,18 @@ fn push_box(triangles: &mut Vec<Triangle>, pose: Transform, half: Vec3, color: [
 fn icosphere(depth: usize) -> Vec<[Vec3; 3]> {
     let t = (1.0 + 5.0_f64.sqrt()) * 0.5;
     let mut vertices = vec![
-        Vec3::new(-1.0, t, 0.0), Vec3::new(1.0, t, 0.0),
-        Vec3::new(-1.0, -t, 0.0), Vec3::new(1.0, -t, 0.0),
-        Vec3::new(0.0, -1.0, t), Vec3::new(0.0, 1.0, t),
-        Vec3::new(0.0, -1.0, -t), Vec3::new(0.0, 1.0, -t),
-        Vec3::new(t, 0.0, -1.0), Vec3::new(t, 0.0, 1.0),
-        Vec3::new(-t, 0.0, -1.0), Vec3::new(-t, 0.0, 1.0),
+        Vec3::new(-1.0, t, 0.0),
+        Vec3::new(1.0, t, 0.0),
+        Vec3::new(-1.0, -t, 0.0),
+        Vec3::new(1.0, -t, 0.0),
+        Vec3::new(0.0, -1.0, t),
+        Vec3::new(0.0, 1.0, t),
+        Vec3::new(0.0, -1.0, -t),
+        Vec3::new(0.0, 1.0, -t),
+        Vec3::new(t, 0.0, -1.0),
+        Vec3::new(t, 0.0, 1.0),
+        Vec3::new(-t, 0.0, -1.0),
+        Vec3::new(-t, 0.0, 1.0),
     ];
     for vertex in &mut vertices {
         if let Some(unit) = vertex.normalized() {
@@ -372,10 +396,26 @@ fn icosphere(depth: usize) -> Vec<[Vec3; 3]> {
         }
     }
     let mut faces: Vec<[usize; 3]> = vec![
-        [0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11],
-        [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8],
-        [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9],
-        [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1],
+        [0, 11, 5],
+        [0, 5, 1],
+        [0, 1, 7],
+        [0, 7, 10],
+        [0, 10, 11],
+        [1, 5, 9],
+        [5, 11, 4],
+        [11, 10, 2],
+        [10, 7, 6],
+        [7, 1, 8],
+        [3, 9, 4],
+        [3, 4, 2],
+        [3, 2, 6],
+        [3, 6, 8],
+        [3, 8, 9],
+        [4, 9, 5],
+        [2, 4, 11],
+        [6, 2, 10],
+        [8, 6, 7],
+        [9, 8, 1],
     ];
     for _ in 0..depth.min(2) {
         let mut next = Vec::with_capacity(faces.len() * 4);
@@ -395,12 +435,7 @@ fn icosphere(depth: usize) -> Vec<[Vec3; 3]> {
             vertices.push(bc);
             let ica = vertices.len();
             vertices.push(ca);
-            next.extend_from_slice(&[
-                [a, iab, ica],
-                [b, ibc, iab],
-                [c, ica, ibc],
-                [iab, ibc, ica],
-            ]);
+            next.extend_from_slice(&[[a, iab, ica], [b, ibc, iab], [c, ica, ibc], [iab, ibc, ica]]);
         }
         faces = next;
     }
@@ -442,8 +477,22 @@ fn push_capsule(
     let top = circle(half_height, radius);
     for segment in 0..SEGMENTS {
         let next = (segment + 1) % SEGMENTS;
-        push_triangle(triangles, pose, bottom[segment], bottom[next], top[next], color);
-        push_triangle(triangles, pose, bottom[segment], top[next], top[segment], color);
+        push_triangle(
+            triangles,
+            pose,
+            bottom[segment],
+            bottom[next],
+            top[next],
+            color,
+        );
+        push_triangle(
+            triangles,
+            pose,
+            bottom[segment],
+            top[next],
+            top[segment],
+            color,
+        );
     }
     for ring in 0..RINGS {
         let phi0 = ring as f64 / RINGS as f64 * std::f64::consts::FRAC_PI_2;
@@ -456,10 +505,38 @@ fn push_capsule(
         let bottom1 = circle(-half_height - radius * phi1.sin(), r1);
         for segment in 0..SEGMENTS {
             let next = (segment + 1) % SEGMENTS;
-            push_triangle(triangles, pose, top0[segment], top0[next], top1[next], color);
-            push_triangle(triangles, pose, top0[segment], top1[next], top1[segment], color);
-            push_triangle(triangles, pose, bottom0[segment], bottom1[next], bottom0[next], color);
-            push_triangle(triangles, pose, bottom0[segment], bottom1[segment], bottom1[next], color);
+            push_triangle(
+                triangles,
+                pose,
+                top0[segment],
+                top0[next],
+                top1[next],
+                color,
+            );
+            push_triangle(
+                triangles,
+                pose,
+                top0[segment],
+                top1[next],
+                top1[segment],
+                color,
+            );
+            push_triangle(
+                triangles,
+                pose,
+                bottom0[segment],
+                bottom1[next],
+                bottom0[next],
+                color,
+            );
+            push_triangle(
+                triangles,
+                pose,
+                bottom0[segment],
+                bottom1[segment],
+                bottom1[next],
+                color,
+            );
         }
     }
 }
@@ -485,12 +562,7 @@ fn push_mesh(
     }
 }
 
-fn push_shape(
-    triangles: &mut Vec<Triangle>,
-    shape: &Shape,
-    pose: Transform,
-    color: [u8; 3],
-) {
+fn push_shape(triangles: &mut Vec<Triangle>, shape: &Shape, pose: Transform, color: [u8; 3]) {
     match shape {
         Shape::Sphere { radius } => push_sphere(triangles, pose.translation, *radius, color),
         Shape::Capsule {
@@ -508,9 +580,15 @@ struct SceneGeometry {
     bounds: Aabb,
 }
 
-fn collect(scenario: &Scenario, q: &[f64], path: Option<&[Vec<f64>]>) -> Result<SceneGeometry, RenderError> {
+fn collect(
+    scenario: &Scenario,
+    q: &[f64],
+    path: Option<&[Vec<f64>]>,
+) -> Result<SceneGeometry, RenderError> {
     if q.len() != scenario.robot.dof() {
-        return Err(RenderError::new("render configuration has the wrong dimension"));
+        return Err(RenderError::new(
+            "render configuration has the wrong dimension",
+        ));
     }
     let state = fk(&scenario.robot, q).map_err(|error| RenderError::new(error.message))?;
     let mut triangles = Vec::new();
@@ -535,14 +613,17 @@ fn collect(scenario: &Scenario, q: &[f64], path: Option<&[Vec<f64>]>) -> Result<
         } else {
             [126, 158, 196]
         };
-        push_shape(&mut triangles, &object.collider.shape, object.collider.pose, color);
+        push_shape(
+            &mut triangles,
+            &object.collider.shape,
+            object.collider.pose,
+            color,
+        );
     }
     let goal_pose = match &scenario.spec.goal {
         GoalSpec::Joints(goal_q) => {
             if goal_q.len() == scenario.robot.dof() {
-                fk(&scenario.robot, goal_q)
-                    .ok()
-                    .map(|state| state.ee_pose)
+                fk(&scenario.robot, goal_q).ok().map(|state| state.ee_pose)
             } else {
                 None
             }
@@ -575,7 +656,9 @@ fn collect(scenario: &Scenario, q: &[f64], path: Option<&[Vec<f64>]>) -> Result<
             if q.len() != scenario.robot.dof() {
                 continue;
             }
-            let Ok(state) = fk(&scenario.robot, q) else { continue };
+            let Ok(state) = fk(&scenario.robot, q) else {
+                continue;
+            };
             let point = state.ee_pose.translation;
             if let Some(start) = previous {
                 lines.push(Line {

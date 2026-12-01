@@ -147,10 +147,11 @@ pub fn plan(
             stats.invalid_states += 1;
             continue;
         }
-        let (nearest_index, nearest_distance) = match nearest(nodes.iter().map(|node| &node.q), &sample, space) {
-            Some(value) => value,
-            None => continue,
-        };
+        let (nearest_index, nearest_distance) =
+            match nearest(nodes.iter().map(|node| &node.q), &sample, space) {
+                Some(value) => value,
+                None => continue,
+            };
         if nearest_distance <= 1e-12 {
             continue;
         }
@@ -167,11 +168,7 @@ pub fn plan(
             continue;
         }
         stats.edges_checked += 1;
-        if !space.edge_is_valid(
-            &nodes[nearest_index].q,
-            &candidate,
-            options.edge_resolution,
-        ) {
+        if !space.edge_is_valid(&nodes[nearest_index].q, &candidate, options.edge_resolution) {
             stats.invalid_states += 1;
             continue;
         }
@@ -251,12 +248,7 @@ mod tests {
     #[test]
     fn direct_edge_is_found_immediately() {
         let mut space = WallSpace::new();
-        let result = plan(
-            &mut space,
-            &[0.1, 0.1],
-            &[0.1, 0.9],
-            RrtOptions::default(),
-        );
+        let result = plan(&mut space, &[0.1, 0.1], &[0.1, 0.9], RrtOptions::default());
         assert!(result.success);
         assert_eq!(result.path.len(), 2);
         assert_eq!(result.stats.nodes, 2);

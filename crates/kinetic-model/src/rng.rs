@@ -46,7 +46,11 @@ impl Rng {
         if !low.is_finite() || !high.is_finite() {
             return 0.0;
         }
-        let (low, high) = if low <= high { (low, high) } else { (high, low) };
+        let (low, high) = if low <= high {
+            (low, high)
+        } else {
+            (high, low)
+        };
         low + (high - low) * self.next_f64()
     }
 

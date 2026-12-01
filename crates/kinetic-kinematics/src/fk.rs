@@ -198,7 +198,10 @@ mod tests {
         let home = robot.home();
         let result = fk(&robot, &home).expect("valid");
         let shoulder = &result.joint_frames[1];
-        assert!(close(shoulder.origin_pose.translation, Vec3::new(0.0, 0.0, 0.4)));
+        assert!(close(
+            shoulder.origin_pose.translation,
+            Vec3::new(0.0, 0.0, 0.4)
+        ));
         assert!((shoulder.axis_world - Vec3::UNIT_Y).norm() < 1e-12);
         assert_eq!(shoulder.value, 0.0);
     }

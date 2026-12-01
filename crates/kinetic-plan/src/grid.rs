@@ -82,7 +82,12 @@ impl GridSpace {
 
     /// Builds a random grid with the given wall probability. Start and goal
     /// corners are kept free.
-    pub fn random(width: usize, height: usize, wall_probability: f64, seed: u64) -> Result<GridSpace, PlanError> {
+    pub fn random(
+        width: usize,
+        height: usize,
+        wall_probability: f64,
+        seed: u64,
+    ) -> Result<GridSpace, PlanError> {
         let mut grid = GridSpace::open(width, height)?;
         let mut rng = Rng::new(seed);
         let probability = if wall_probability.is_finite() {
@@ -349,12 +354,7 @@ mod tests {
 
     #[test]
     fn bfs_reports_unreachable_cells() {
-        let grid = GridSpace::from_rows(&[
-            "..#",
-            "..#",
-            "..#",
-        ])
-        .expect("grid");
+        let grid = GridSpace::from_rows(&["..#", "..#", "..#"]).expect("grid");
         assert_eq!(grid.plan_bfs((0, 0), (2, 0), false), None);
         assert_eq!(grid.plan_bfs((0, 0), (2, 0), true), None);
         assert_eq!(grid.plan_bfs((2, 0), (2, 2), false), None);
@@ -363,11 +363,7 @@ mod tests {
 
     #[test]
     fn bfs_avoids_corner_cutting() {
-        let grid = GridSpace::from_rows(&[
-            ".#",
-            "#.",
-        ])
-        .expect("grid");
+        let grid = GridSpace::from_rows(&[".#", "#."]).expect("grid");
         assert_eq!(grid.plan_bfs((0, 0), (1, 1), true), None);
     }
 

@@ -9,9 +9,9 @@ use kinetic_json::parse;
 use kinetic_kinematics::{fk, jacobian, solve_home, IkOptions};
 use kinetic_model::geometry::Shape;
 use kinetic_model::math::{Transform, Vec3};
+use kinetic_model::rng::Rng;
 use kinetic_model::robot::Robot;
 use kinetic_model::robots;
-use kinetic_model::rng::Rng;
 use kinetic_plan::grid::GridSpace;
 use kinetic_plan::rrt::RrtOptions;
 use kinetic_plan::rrt_star::{plan as plan_rrt_star, RrtStarOptions};
@@ -223,7 +223,8 @@ pub fn run_suite() -> Vec<BenchResult> {
             + if report.colliding { 1.0 } else { 0.0 }
     }));
 
-    let scenario = kinetic_studio::scene::Scenario::build(SceneSpec::default_arm()).expect("scenario");
+    let scenario =
+        kinetic_studio::scene::Scenario::build(SceneSpec::default_arm()).expect("scenario");
     let scene_json = scenario.spec.to_json();
     results.push(measure("json_scene_round_trip", 10_000, || {
         let parsed = parse(&scene_json).expect("json");
@@ -233,7 +234,8 @@ pub fn run_suite() -> Vec<BenchResult> {
     let path = vec![home.clone(), robots::default_config("arm6").expect("goal")];
     let time_options = TimeOptions::default();
     results.push(measure("time_parameterization_arm6", 200, || {
-        let trajectory = time_parameterize(&robot, &path, time_options.clone()).expect("trajectory");
+        let trajectory =
+            time_parameterize(&robot, &path, time_options.clone()).expect("trajectory");
         trajectory.duration + trajectory.samples.len() as f64
     }));
 

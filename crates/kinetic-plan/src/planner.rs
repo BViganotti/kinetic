@@ -91,12 +91,7 @@ pub fn endpoints_ok(space: &dyn MotionSpace, start: &[f64], goal: &[f64]) -> boo
 }
 
 /// Steers from `from` toward `to` by at most `step`.
-pub fn steer(
-    space: &dyn MotionSpace,
-    from: &[f64],
-    to: &[f64],
-    step: f64,
-) -> Option<Vec<f64>> {
+pub fn steer(space: &dyn MotionSpace, from: &[f64], to: &[f64], step: f64) -> Option<Vec<f64>> {
     let distance = space.distance(from, to);
     if !distance.is_finite() {
         return None;
@@ -104,7 +99,11 @@ pub fn steer(
     if distance <= 1e-12 {
         return Some(from.to_vec());
     }
-    let ratio = if distance <= step { 1.0 } else { step / distance };
+    let ratio = if distance <= step {
+        1.0
+    } else {
+        step / distance
+    };
     let mut out = vec![0.0; space.dimension()];
     space.interpolate(from, to, ratio, &mut out);
     if out.iter().all(|value| value.is_finite()) {
@@ -139,11 +138,7 @@ mod tests {
 
     #[test]
     fn path_length_sums_segments() {
-        let path = vec![
-            vec![0.0, 0.0],
-            vec![1.0, 0.0],
-            vec![1.0, 2.0],
-        ];
+        let path = vec![vec![0.0, 0.0], vec![1.0, 0.0], vec![1.0, 2.0]];
         assert!((path_length(&path) - 3.0).abs() < 1e-12);
         assert_eq!(path_length(&[]), 0.0);
         assert_eq!(path_length(&[vec![1.0, 2.0]]), 0.0);

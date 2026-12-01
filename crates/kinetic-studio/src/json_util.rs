@@ -11,10 +11,7 @@ pub fn error_body(message: &str) -> String {
 }
 
 pub fn ok_body() -> String {
-    to_string(&Json::object(vec![(
-        "ok".to_owned(),
-        Json::Bool(true),
-    )]))
+    to_string(&Json::object(vec![("ok".to_owned(), Json::Bool(true))]))
 }
 
 pub fn value_to_string(value: &Json) -> String {

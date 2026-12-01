@@ -3,8 +3,8 @@
 use crate::json_util::{
     array_f64, error_body, object, pose_json, quat_json, transform_json, vec3_json,
 };
-use crate::scene::{parse_pose, shape_to_value, GoalSpec, Scenario, SceneSpec};
 use crate::scene::SceneError;
+use crate::scene::{parse_pose, shape_to_value, GoalSpec, Scenario, SceneSpec};
 use kinetic_collision::{CollisionReport, PairKind};
 use kinetic_json::Json;
 use kinetic_kinematics::{fk, solve, IkOptions, IkSolution};
@@ -37,15 +37,10 @@ pub fn meta_json() -> Json {
                 ),
                 ("links", Json::from(robot.links.len())),
                 ("joints", Json::from(robot.joints.len())),
-                (
-                    "home",
-                    array_f64(&robot.home()),
-                ),
+                ("home", array_f64(&robot.home())),
                 (
                     "demo",
-                    array_f64(
-                        &default_config(&robot.name).unwrap_or_else(|| robot.home()),
-                    ),
+                    array_f64(&default_config(&robot.name).unwrap_or_else(|| robot.home())),
                 ),
             ])
         })
@@ -64,9 +59,15 @@ pub fn meta_json() -> Json {
         (
             "limits",
             object(vec![
-                ("max_obstacles", Json::from(crate::scene::MAX_SCENE_OBSTACLES)),
+                (
+                    "max_obstacles",
+                    Json::from(crate::scene::MAX_SCENE_OBSTACLES),
+                ),
                 ("max_path_points", Json::from(MAX_API_PATH_POINTS)),
-                ("max_trajectory_samples", Json::from(MAX_API_TRAJECTORY_SAMPLES)),
+                (
+                    "max_trajectory_samples",
+                    Json::from(MAX_API_TRAJECTORY_SAMPLES),
+                ),
             ]),
         ),
     ])
@@ -182,12 +183,23 @@ pub fn robot_descriptor(robot: &Robot) -> Json {
             }),
         ),
         ("home", array_f64(&robot.home())),
-        ("limits", Json::array(robot.limits().iter().map(|limits| object(vec![
-            ("lower", Json::number(limits.lower)),
-            ("upper", Json::number(limits.upper)),
-            ("max_velocity", Json::number(limits.max_velocity)),
-            ("max_acceleration", Json::number(limits.max_acceleration)),
-        ])).collect())),
+        (
+            "limits",
+            Json::array(
+                robot
+                    .limits()
+                    .iter()
+                    .map(|limits| {
+                        object(vec![
+                            ("lower", Json::number(limits.lower)),
+                            ("upper", Json::number(limits.upper)),
+                            ("max_velocity", Json::number(limits.max_velocity)),
+                            ("max_acceleration", Json::number(limits.max_acceleration)),
+                        ])
+                    })
+                    .collect(),
+            ),
+        ),
         ("links", Json::array(links)),
         ("joints", Json::array(joints)),
     ])
@@ -204,10 +216,9 @@ pub fn scene_summary(scenario: &Scenario) -> Json {
         (
             "goal",
             match &scenario.spec.goal {
-                GoalSpec::Joints(q) => object(vec![
-                    ("kind", Json::from("joints")),
-                    ("q", array_f64(q)),
-                ]),
+                GoalSpec::Joints(q) => {
+                    object(vec![("kind", Json::from("joints")), ("q", array_f64(q))])
+                }
                 GoalSpec::Pose(pose) => object(vec![
                     ("kind", Json::from("pose")),
                     ("pose", pose_json(*pose)),
@@ -219,7 +230,9 @@ pub fn scene_summary(scenario: &Scenario) -> Json {
             check
                 .as_ref()
                 .map(collision_report_json)
-                .unwrap_or_else(|error| object(vec![("error", Json::from(error.message.as_str()))])),
+                .unwrap_or_else(|error| {
+                    object(vec![("error", Json::from(error.message.as_str()))])
+                }),
         ),
         ("planner", scenario.spec.planner.to_value()),
     ])
@@ -227,7 +240,11 @@ pub fn scene_summary(scenario: &Scenario) -> Json {
 
 pub fn fk_json(robot: &Robot, q: &[f64]) -> Result<Json, String> {
     if q.len() != robot.dof() {
-        return Err(format!("q has {} values, robot needs {}", q.len(), robot.dof()));
+        return Err(format!(
+            "q has {} values, robot needs {}",
+            q.len(),
+            robot.dof()
+        ));
     }
     let result = fk(robot, q).map_err(|error| error.message)?;
     let links: Vec<Json> = robot
@@ -235,15 +252,20 @@ pub fn fk_json(robot: &Robot, q: &[f64]) -> Result<Json, String> {
         .iter()
         .enumerate()
         .map(|(index, link)| {
-            let pose = result.link_pose(index).unwrap_or(kinetic_model::math::Transform::IDENTITY);
+            let pose = result
+                .link_pose(index)
+                .unwrap_or(kinetic_model::math::Transform::IDENTITY);
             object(vec![
                 ("name", Json::from(link.name.as_str())),
                 ("pose", transform_json(pose)),
-                ("color", Json::array(vec![
-                    Json::from(link.color[0] as usize),
-                    Json::from(link.color[1] as usize),
-                    Json::from(link.color[2] as usize),
-                ])),
+                (
+                    "color",
+                    Json::array(vec![
+                        Json::from(link.color[0] as usize),
+                        Json::from(link.color[1] as usize),
+                        Json::from(link.color[2] as usize),
+                    ]),
+                ),
             ])
         })
         .collect();
@@ -326,7 +348,10 @@ pub fn collision_report_json(report: &CollisionReport) -> Json {
         ("pairs", Json::array(pairs)),
         ("truncated", Json::Bool(report.truncated)),
         ("checked_pairs", Json::from(report.checked_pairs)),
-        ("broadphase_candidates", Json::from(report.broadphase_candidates)),
+        (
+            "broadphase_candidates",
+            Json::from(report.broadphase_candidates),
+        ),
     ])
 }
 
@@ -347,8 +372,8 @@ pub fn ik_json(scenario: &Scenario, target: Pose, seed: u64) -> Result<Json, Str
         seed,
         ..IkOptions::default()
     };
-    let solution = solve(robot, target, &scenario.spec.q, options)
-        .map_err(|error| error.message)?;
+    let solution =
+        solve(robot, target, &scenario.spec.q, options).map_err(|error| error.message)?;
     Ok(ik_solution_json(scenario, target, &solution))
 }
 
@@ -358,7 +383,10 @@ fn ik_solution_json(scenario: &Scenario, target: Pose, solution: &IkSolution) ->
         ("q", array_f64(&solution.q)),
         ("target", pose_json(target)),
         ("position_error", Json::number(solution.position_error)),
-        ("orientation_error", Json::number(solution.orientation_error)),
+        (
+            "orientation_error",
+            Json::number(solution.orientation_error),
+        ),
         ("residual", Json::number(solution.residual())),
         ("iterations", Json::from(solution.iterations)),
         ("attempts", Json::from(solution.attempts)),
@@ -379,7 +407,9 @@ pub fn parse_ik_request(body: &str, scenario: &Scenario) -> Result<(Pose, u64), 
     let target = parse_pose(target_value, "target").map_err(|error: SceneError| error.message)?;
     let seed = match value.get("seed") {
         Some(item) => {
-            let number = item.as_f64().ok_or_else(|| "seed must be a number".to_owned())?;
+            let number = item
+                .as_f64()
+                .ok_or_else(|| "seed must be a number".to_owned())?;
             if number < 0.0 || number > 9_007_199_254_740_991.0 || number.fract() != 0.0 {
                 return Err("seed must be a safe non-negative integer".to_owned());
             }
@@ -413,11 +443,7 @@ pub fn parse_q_value(value: &Json, name: &str) -> Result<Vec<f64>, String> {
     Ok(q)
 }
 
-pub fn plan_result_json(
-    scenario: &Scenario,
-    result: &PipelineResult,
-    goal_q: &[f64],
-) -> Json {
+pub fn plan_result_json(scenario: &Scenario, result: &PipelineResult, goal_q: &[f64]) -> Json {
     let mut entries = vec![
         ("success", Json::Bool(result.success)),
         ("message", Json::from(result.message.as_str())),
@@ -429,18 +455,27 @@ pub fn plan_result_json(
     ];
     if let Some(smooth) = &result.smooth {
         let (path, downsampled) = downsample_path(&smooth.path, MAX_API_PATH_POINTS);
-        entries.push(("path", Json::array(path.iter().map(|q| array_f64(q)).collect())));
+        entries.push((
+            "path",
+            Json::array(path.iter().map(|q| array_f64(q)).collect()),
+        ));
         entries.push(("path_downsampled", Json::Bool(downsampled)));
-        entries.push(("smoothing", object(vec![
-            ("shortcuts", Json::from(smooth.shortcuts)),
-            ("blends", Json::from(smooth.blends)),
-            ("valid", Json::Bool(smooth.valid)),
-            ("waypoints", Json::from(smooth.path.len())),
-            ("original_waypoints", Json::from(smooth.original_waypoints)),
-        ])));
+        entries.push((
+            "smoothing",
+            object(vec![
+                ("shortcuts", Json::from(smooth.shortcuts)),
+                ("blends", Json::from(smooth.blends)),
+                ("valid", Json::Bool(smooth.valid)),
+                ("waypoints", Json::from(smooth.path.len())),
+                ("original_waypoints", Json::from(smooth.original_waypoints)),
+            ]),
+        ));
     } else {
         let (path, downsampled) = downsample_path(&result.plan.path, MAX_API_PATH_POINTS);
-        entries.push(("path", Json::array(path.iter().map(|q| array_f64(q)).collect())));
+        entries.push((
+            "path",
+            Json::array(path.iter().map(|q| array_f64(q)).collect()),
+        ));
         entries.push(("path_downsampled", Json::Bool(downsampled)));
     }
     if let Some(trajectory) = &result.trajectory {
@@ -459,7 +494,10 @@ pub fn plan_result_json(
                     "max_acceleration_ratio",
                     Json::number(validation.max_acceleration_ratio),
                 ),
-                ("max_position_jump", Json::number(validation.max_position_jump)),
+                (
+                    "max_position_jump",
+                    Json::number(validation.max_position_jump),
+                ),
                 (
                     "violations",
                     Json::array(
@@ -569,7 +607,10 @@ pub fn task_result_json(kind: &str, result: &TaskResult) -> Json {
         ("success", Json::Bool(result.success)),
         ("message", Json::from(result.message.as_str())),
         ("stages", Json::array(stages)),
-        ("path", Json::array(path.iter().map(|q| array_f64(q)).collect())),
+        (
+            "path",
+            Json::array(path.iter().map(|q| array_f64(q)).collect()),
+        ),
         ("path_downsampled", Json::Bool(downsampled)),
         ("path_valid", Json::Bool(result.success)),
     ];
@@ -581,9 +622,18 @@ pub fn task_result_json(kind: &str, result: &TaskResult) -> Json {
             "validation",
             object(vec![
                 ("valid", Json::Bool(validation.valid)),
-                ("max_velocity_ratio", Json::number(validation.max_velocity_ratio)),
-                ("max_acceleration_ratio", Json::number(validation.max_acceleration_ratio)),
-                ("max_position_jump", Json::number(validation.max_position_jump)),
+                (
+                    "max_velocity_ratio",
+                    Json::number(validation.max_velocity_ratio),
+                ),
+                (
+                    "max_acceleration_ratio",
+                    Json::number(validation.max_acceleration_ratio),
+                ),
+                (
+                    "max_position_jump",
+                    Json::number(validation.max_position_jump),
+                ),
                 (
                     "violations",
                     Json::array(
@@ -699,7 +749,10 @@ mod tests {
         let meta = meta_json();
         let robots = meta.get("robots").and_then(Json::as_array).expect("robots");
         assert_eq!(robots.len(), 2);
-        assert!(meta.get("default_scenes").and_then(|v| v.get("mobile")).is_some());
+        assert!(meta
+            .get("default_scenes")
+            .and_then(|v| v.get("mobile"))
+            .is_some());
     }
 
     #[test]
@@ -708,11 +761,17 @@ mod tests {
         let descriptor = robot_descriptor(&robot);
         assert_eq!(descriptor.get("dof").and_then(Json::as_i64), Some(6));
         assert_eq!(
-            descriptor.get("links").and_then(Json::as_array).map(|v| v.len()),
+            descriptor
+                .get("links")
+                .and_then(Json::as_array)
+                .map(|v| v.len()),
             Some(7)
         );
         assert_eq!(
-            descriptor.get("joints").and_then(Json::as_array).map(|v| v.len()),
+            descriptor
+                .get("joints")
+                .and_then(Json::as_array)
+                .map(|v| v.len()),
             Some(6)
         );
     }

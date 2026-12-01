@@ -106,9 +106,7 @@ pub fn jacobian(robot: &Robot, q: &[f64]) -> Result<Jacobian, KinematicsError> {
             JointKind::Revolute { .. } => {
                 let axis = frame.axis_world;
                 let linear = axis.cross(ee - frame.origin_pose.translation);
-                columns[q_index] = [
-                    linear.x, linear.y, linear.z, axis.x, axis.y, axis.z,
-                ];
+                columns[q_index] = [linear.x, linear.y, linear.z, axis.x, axis.y, axis.z];
             }
             JointKind::Prismatic { .. } => {
                 let axis = frame.axis_world;
@@ -236,8 +234,8 @@ mod tests {
 
     #[test]
     fn prismatic_column_is_translation() {
-        use kinetic_model::{BaseKind, Joint, Limits, Link, RobotBuilder};
         use kinetic_model::math::Transform;
+        use kinetic_model::{BaseKind, Joint, Limits, Link, RobotBuilder};
         let mut builder = RobotBuilder::new("slider", BaseKind::Fixed);
         let base = builder.add_link(Link::new("base"));
         let slider = builder.add_link(Link::new("slider"));
