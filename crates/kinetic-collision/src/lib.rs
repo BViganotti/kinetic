@@ -4,8 +4,10 @@
 //! are handled as bounded triangle surfaces and the world broadphase is a
 //! deterministic spatial hash built from the standard library.
 
+pub mod broadphase;
 pub mod distance;
 
+pub use broadphase::{aabb_gap, SpatialGrid};
 pub use distance::{
     closest_point_on_segment, closest_point_on_triangle, closest_points_on_segments,
     point_aabb_distance, point_triangle_distance, segment_aabb_distance, segment_aabb_intersects,
