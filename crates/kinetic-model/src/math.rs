@@ -443,6 +443,402 @@ impl Mul<f64> for Mat3 {
     }
 }
 
+/// A unit quaternion representing a rotation.
+///
+/// The scalar part is `w`; the vector part is `(x, y, z)`. Constructors return
+/// `Option` when the input cannot define a rotation, and conversions normalize
+/// defensively.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Quat {
+    pub w: f64,
+    pub x: f64,
+    pub y: f64,
+    pub z: f64,
+}
+
+impl Quat {
+    pub const IDENTITY: Quat = Quat { w: 1.0, x: 0.0, y: 0.0, z: 0.0 };
+
+    pub const fn new(w: f64, x: f64, y: f64, z: f64) -> Quat {
+        Quat { w, x, y, z }
+    }
+
+    pub fn from_axis_angle(axis: Vec3, angle: f64) -> Option<Quat> {
+        if !angle.is_finite() {
+            return None;
+        }
+        let unit = axis.normalized()?;
+        let (sin, cos) = (angle * 0.5).sin_cos();
+        Some(Quat::new(cos, unit.x * sin, unit.y * sin, unit.z * sin))
+    }
+
+    /// Builds a quaternion from an axis-angle vector whose norm is the angle.
+    pub fn from_rotation_vector(rotation: Vec3) -> Option<Quat> {
+        if !rotation.is_finite() {
+            return None;
+        }
+        let angle = rotation.norm();
+        if angle <= 1e-15 {
+            return Some(Quat::IDENTITY);
+        }
+        Quat::from_axis_angle(rotation / angle, angle)
+    }
+
+    pub fn from_mat3(matrix: Mat3) -> Quat {
+        let matrix = matrix.nearest_rotation();
+        let trace = matrix.trace();
+        let quaternion = if trace > 0.0 {
+            let s = (trace + 1.0).sqrt() * 2.0;
+            Quat::new(
+                0.25 * s,
+                (matrix.y.z - matrix.z.y) / s,
+                (matrix.z.x - matrix.x.z) / s,
+                (matrix.x.y - matrix.y.x) / s,
+            )
+        } else if matrix.x.x > matrix.y.y && matrix.x.x > matrix.z.z {
+            let s = (1.0 + matrix.x.x - matrix.y.y - matrix.z.z).sqrt() * 2.0;
+            Quat::new(
+                (matrix.y.z - matrix.z.y) / s,
+                0.25 * s,
+                (matrix.x.y + matrix.y.x) / s,
+                (matrix.x.z + matrix.z.x) / s,
+            )
+        } else if matrix.y.y > matrix.z.z {
+            let s = (1.0 + matrix.y.y - matrix.x.x - matrix.z.z).sqrt() * 2.0;
+            Quat::new(
+                (matrix.z.x - matrix.x.z) / s,
+                (matrix.x.y + matrix.y.x) / s,
+                0.25 * s,
+                (matrix.z.y + matrix.y.z) / s,
+            )
+        } else {
+            let s = (1.0 + matrix.z.z - matrix.x.x - matrix.y.y).sqrt() * 2.0;
+            Quat::new(
+                (matrix.x.y - matrix.y.x) / s,
+                (matrix.x.z + matrix.z.x) / s,
+                (matrix.z.y + matrix.y.z) / s,
+                0.25 * s,
+            )
+        };
+        quaternion.normalized().unwrap_or(Quat::IDENTITY)
+    }
+
+    pub fn to_mat3(self) -> Mat3 {
+        let q = self.normalized().unwrap_or(Quat::IDENTITY);
+        let Quat { w, x, y, z } = q;
+        Mat3::from_cols(
+            Vec3::new(
+                1.0 - 2.0 * (y * y + z * z),
+                2.0 * (x * y + w * z),
+                2.0 * (x * z - w * y),
+            ),
+            Vec3::new(
+                2.0 * (x * y - w * z),
+                1.0 - 2.0 * (x * x + z * z),
+                2.0 * (y * z + w * x),
+            ),
+            Vec3::new(
+                2.0 * (x * z + w * y),
+                2.0 * (y * z - w * x),
+                1.0 - 2.0 * (x * x + y * y),
+            ),
+        )
+    }
+
+    pub fn norm_squared(self) -> f64 {
+        self.w * self.w + self.x * self.x + self.y * self.y + self.z * self.z
+    }
+
+    pub fn norm(self) -> f64 {
+        self.norm_squared().sqrt()
+    }
+
+    pub fn normalized(self) -> Option<Quat> {
+        if !self.is_finite() {
+            return None;
+        }
+        let length = self.norm();
+        if length <= f64::MIN_POSITIVE {
+            return None;
+        }
+        Some(Quat::new(
+            self.w / length,
+            self.x / length,
+            self.y / length,
+            self.z / length,
+        ))
+    }
+
+    pub fn conjugate(self) -> Quat {
+        Quat::new(self.w, -self.x, -self.y, -self.z)
+    }
+
+    pub fn inverse(self) -> Option<Quat> {
+        let norm = self.norm_squared();
+        if !norm.is_finite() || norm <= f64::MIN_POSITIVE {
+            return None;
+        }
+        let conjugate = self.conjugate();
+        Some(Quat::new(
+            conjugate.w / norm,
+            conjugate.x / norm,
+            conjugate.y / norm,
+            conjugate.z / norm,
+        ))
+    }
+
+    pub fn dot(self, other: Quat) -> f64 {
+        self.w * other.w + self.x * other.x + self.y * other.y + self.z * other.z
+    }
+
+    pub fn mul_quat(self, other: Quat) -> Quat {
+        Quat::new(
+            self.w * other.w - self.x * other.x - self.y * other.y - self.z * other.z,
+            self.w * other.x + self.x * other.w + self.y * other.z - self.z * other.y,
+            self.w * other.y - self.x * other.z + self.y * other.w + self.z * other.x,
+            self.w * other.z + self.x * other.y - self.y * other.x + self.z * other.w,
+        )
+    }
+
+    pub fn rotate(self, vector: Vec3) -> Vec3 {
+        let q = self.normalized().unwrap_or(Quat::IDENTITY);
+        let u = Vec3::new(q.x, q.y, q.z);
+        vector + u.cross(vector) * (2.0 * q.w) + u.cross(u.cross(vector)) * 2.0
+    }
+
+    /// Shortest-arc spherical interpolation. Endpoints are returned exactly.
+    pub fn slerp(self, other: Quat, t: f64) -> Quat {
+        let a = self.normalized().unwrap_or(Quat::IDENTITY);
+        let mut b = other.normalized().unwrap_or(Quat::IDENTITY);
+        let mut dot = a.dot(b);
+        if dot < 0.0 {
+            b = Quat::new(-b.w, -b.x, -b.y, -b.z);
+            dot = -dot;
+        }
+        if dot > 0.9995 {
+            let mut mixed = Quat::new(
+                a.w + (b.w - a.w) * t,
+                a.x + (b.x - a.x) * t,
+                a.y + (b.y - a.y) * t,
+                a.z + (b.z - a.z) * t,
+            );
+            if mixed.normalized().is_none() {
+                mixed = a;
+            }
+            return mixed.normalized().unwrap_or(a);
+        }
+        let dot = dot.clamp(-1.0, 1.0);
+        let theta_0 = dot.acos();
+        let sin_theta_0 = theta_0.sin();
+        if sin_theta_0.abs() < 1e-15 {
+            return a;
+        }
+        let scale_a = ((1.0 - t) * theta_0).sin() / sin_theta_0;
+        let scale_b = (t * theta_0).sin() / sin_theta_0;
+        Quat::new(
+            a.w * scale_a + b.w * scale_b,
+            a.x * scale_a + b.x * scale_b,
+            a.y * scale_a + b.y * scale_b,
+            a.z * scale_a + b.z * scale_b,
+        )
+        .normalized()
+        .unwrap_or(a)
+    }
+
+    /// Rotation vector (axis times angle) in radians.
+    pub fn to_rotation_vector(self) -> Vec3 {
+        let q = self.normalized().unwrap_or(Quat::IDENTITY);
+        let q = if q.w < 0.0 {
+            Quat::new(-q.w, -q.x, -q.y, -q.z)
+        } else {
+            q
+        };
+        let vector = Vec3::new(q.x, q.y, q.z);
+        let sin_half = vector.norm();
+        if sin_half < 1e-15 {
+            return Vec3::ZERO;
+        }
+        let angle = 2.0 * sin_half.atan2(q.w);
+        vector * (angle / sin_half)
+    }
+
+    pub fn angle(self) -> f64 {
+        let q = self.normalized().unwrap_or(Quat::IDENTITY);
+        2.0 * Vec3::new(q.x, q.y, q.z).norm().atan2(q.w.abs())
+    }
+
+    /// Angular distance to another orientation in radians.
+    pub fn angle_to(self, other: Quat) -> f64 {
+        let a = self.normalized().unwrap_or(Quat::IDENTITY);
+        let b = other.normalized().unwrap_or(Quat::IDENTITY);
+        let dot = a.dot(b).abs().clamp(0.0, 1.0);
+        2.0 * dot.acos()
+    }
+
+    pub fn is_finite(self) -> bool {
+        self.w.is_finite() && self.x.is_finite() && self.y.is_finite() && self.z.is_finite()
+    }
+}
+
+impl Mul<Quat> for Quat {
+    type Output = Quat;
+    fn mul(self, other: Quat) -> Quat {
+        self.mul_quat(other)
+    }
+}
+
+/// A rigid transform: rotation followed by translation.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Transform {
+    pub rotation: Mat3,
+    pub translation: Vec3,
+}
+
+impl Transform {
+    pub const IDENTITY: Transform = Transform {
+        rotation: Mat3::IDENTITY,
+        translation: Vec3::ZERO,
+    };
+
+    pub const fn new(rotation: Mat3, translation: Vec3) -> Transform {
+        Transform { rotation, translation }
+    }
+
+    pub fn from_translation(translation: Vec3) -> Transform {
+        Transform::new(Mat3::IDENTITY, translation)
+    }
+
+    pub fn from_rotation(rotation: Mat3) -> Transform {
+        Transform::new(rotation, Vec3::ZERO)
+    }
+
+    pub fn from_axis_angle(axis: Vec3, angle: f64, translation: Vec3) -> Option<Transform> {
+        Some(Transform::new(
+            Mat3::try_from_axis_angle(axis, angle)?,
+            translation,
+        ))
+    }
+
+    pub fn from_pose(pose: Pose) -> Transform {
+        Transform::new(pose.orientation.to_mat3(), pose.position)
+    }
+
+    pub fn to_pose(self) -> Pose {
+        Pose {
+            position: self.translation,
+            orientation: Quat::from_mat3(self.rotation),
+        }
+    }
+
+    /// Composition: `self * other` applies `other` first.
+    pub fn compose(self, other: Transform) -> Transform {
+        Transform {
+            rotation: self.rotation * other.rotation,
+            translation: self.translation + self.rotation.mul_vec(other.translation),
+        }
+    }
+
+    /// Inverse for an orthonormal rotation. Non-orthonormal rotations should be
+    /// repaired with `nearest_rotation` first.
+    pub fn inverse(self) -> Transform {
+        let rotation = self.rotation.transpose();
+        Transform {
+            rotation,
+            translation: -rotation.mul_vec(self.translation),
+        }
+    }
+
+    /// Inverse that validates the rotation matrix.
+    pub fn try_inverse(self) -> Option<Transform> {
+        let rotation = self.rotation.inverse()?;
+        Some(Transform {
+            rotation,
+            translation: -rotation.mul_vec(self.translation),
+        })
+    }
+
+    pub fn transform_point(self, point: Vec3) -> Vec3 {
+        self.rotation.mul_vec(point) + self.translation
+    }
+
+    pub fn transform_vector(self, vector: Vec3) -> Vec3 {
+        self.rotation.mul_vec(vector)
+    }
+
+    pub fn inverse_transform_point(self, point: Vec3) -> Vec3 {
+        self.rotation.transpose().mul_vec(point - self.translation)
+    }
+
+    pub fn is_finite(self) -> bool {
+        self.rotation.is_finite() && self.translation.is_finite()
+    }
+
+    pub fn max_abs_difference(self, other: Transform) -> f64 {
+        self.rotation
+            .max_abs_difference(other.rotation)
+            .max(self.translation.distance(other.translation))
+    }
+}
+
+impl Mul<Transform> for Transform {
+    type Output = Transform;
+    fn mul(self, other: Transform) -> Transform {
+        self.compose(other)
+    }
+}
+
+/// A position and orientation used as a kinematic target.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Pose {
+    pub position: Vec3,
+    pub orientation: Quat,
+}
+
+impl Pose {
+    pub const IDENTITY: Pose = Pose {
+        position: Vec3::ZERO,
+        orientation: Quat::IDENTITY,
+    };
+
+    pub const fn new(position: Vec3, orientation: Quat) -> Pose {
+        Pose { position, orientation }
+    }
+
+    pub fn from_xyz_rpy(x: f64, y: f64, z: f64, roll: f64, pitch: f64, yaw: f64) -> Pose {
+        Pose {
+            position: Vec3::new(x, y, z),
+            orientation: Quat::from_mat3(Mat3::from_euler_rpy(roll, pitch, yaw)),
+        }
+    }
+
+    pub fn from_transform(transform: Transform) -> Pose {
+        transform.to_pose()
+    }
+
+    pub fn to_transform(self) -> Transform {
+        Transform::from_pose(self)
+    }
+
+    pub fn lerp(self, other: Pose, t: f64) -> Pose {
+        Pose {
+            position: self.position.lerp(other.position, t),
+            orientation: self.orientation.slerp(other.orientation, t),
+        }
+    }
+
+    /// Position error and rotation angle between poses.
+    pub fn difference(self, other: Pose) -> (f64, f64) {
+        (
+            self.position.distance(other.position),
+            self.orientation.angle_to(other.orientation),
+        )
+    }
+
+    pub fn is_finite(self) -> bool {
+        self.position.is_finite() && self.orientation.is_finite()
+    }
+}
+
 /// Wraps an angle to `[-pi, pi)`.
 pub fn wrap_angle(angle: f64) -> f64 {
     if !angle.is_finite() {
@@ -628,5 +1024,144 @@ mod tests {
         assert_eq!(rows.transpose().x, Vec3::new(1.0, 2.0, 3.0));
         assert!(close(rows.trace(), 15.0));
         assert!(Mat3::IDENTITY.is_finite());
+    }
+
+    #[test]
+    fn quaternion_rotation_matches_matrix() {
+        let axis = Vec3::new(1.0, -2.0, 3.0).normalized().expect("axis");
+        let angle = 0.9;
+        let quaternion = Quat::from_axis_angle(axis, angle).expect("valid");
+        let matrix = Mat3::from_axis_angle(axis, angle);
+        let vector = Vec3::new(0.5, -0.25, 1.5);
+        let by_quaternion = quaternion.rotate(vector);
+        let by_matrix = matrix.mul_vec(vector);
+        assert!(by_quaternion.distance(by_matrix) < 1e-12);
+        assert!((quaternion.norm() - 1.0).abs() < 1e-12);
+    }
+
+    #[test]
+    fn quaternion_matrix_round_trip() {
+        for (axis, angle) in [
+            (Vec3::UNIT_X, 0.4),
+            (Vec3::UNIT_Y, 2.2),
+            (Vec3::UNIT_Z, std::f64::consts::PI),
+            (Vec3::new(1.0, 1.0, 1.0), -1.3),
+        ] {
+            let rotation = Mat3::from_axis_angle(axis, angle);
+            let quaternion = Quat::from_mat3(rotation);
+            assert!(quaternion.to_mat3().max_abs_difference(rotation) < 1e-10);
+            let recovered = Quat::from_mat3(quaternion.to_mat3());
+            assert!(recovered.angle_to(quaternion) < 1e-8);
+        }
+    }
+
+    #[test]
+    fn quaternion_multiplication_composes() {
+        let a = Quat::from_axis_angle(Vec3::UNIT_Z, 0.5).expect("a");
+        let b = Quat::from_axis_angle(Vec3::UNIT_X, -0.8).expect("b");
+        let vector = Vec3::new(0.2, 0.4, 0.6);
+        assert!((a * b).rotate(vector).distance(a.rotate(b.rotate(vector))) < 1e-12);
+        assert!((a * a.inverse().expect("invertible")).angle_to(Quat::IDENTITY) < 1e-12);
+    }
+
+    #[test]
+    fn quaternion_degenerate_inputs() {
+        assert_eq!(Quat::from_axis_angle(Vec3::ZERO, 1.0), None);
+        assert_eq!(Quat::from_axis_angle(Vec3::UNIT_Z, f64::NAN), None);
+        assert_eq!(Quat::new(0.0, 0.0, 0.0, 0.0).normalized(), None);
+        assert_eq!(Quat::new(f64::NAN, 0.0, 0.0, 0.0).normalized(), None);
+        assert_eq!(Quat::new(0.0, 0.0, 0.0, 0.0).inverse(), None);
+        assert_eq!(Quat::from_rotation_vector(Vec3::ZERO), Some(Quat::IDENTITY));
+        assert_eq!(Quat::from_rotation_vector(Vec3::splat(f64::INFINITY)), None);
+    }
+
+    #[test]
+    fn rotation_vector_round_trip() {
+        let vector = Vec3::new(0.3, -0.7, 1.1);
+        let quaternion = Quat::from_rotation_vector(vector).expect("valid");
+        let recovered = quaternion.to_rotation_vector();
+        assert!(recovered.distance(vector) < 1e-12);
+        assert!((quaternion.angle() - vector.norm()).abs() < 1e-12);
+    }
+
+    #[test]
+    fn slerp_endpoints_and_midpoint() {
+        let a = Quat::from_axis_angle(Vec3::UNIT_Z, 0.0).expect("a");
+        let b = Quat::from_axis_angle(Vec3::UNIT_Z, std::f64::consts::FRAC_PI_2).expect("b");
+        assert!(a.slerp(b, 0.0).angle_to(a) < 1e-12);
+        assert!(a.slerp(b, 1.0).angle_to(b) < 1e-12);
+        let middle = a.slerp(b, 0.5);
+        let expected = Quat::from_axis_angle(Vec3::UNIT_Z, std::f64::consts::FRAC_PI_4).expect("mid");
+        assert!(middle.angle_to(expected) < 1e-12);
+        let far = b.slerp(a, 0.5);
+        assert!(far.angle_to(expected) < 1e-12);
+    }
+
+    #[test]
+    fn quaternion_angle_to_is_symmetric_and_bounded() {
+        let a = Quat::from_axis_angle(Vec3::UNIT_Y, 0.3).expect("a");
+        let b = Quat::from_axis_angle(Vec3::UNIT_Y, -2.8).expect("b");
+        assert!((a.angle_to(b) - b.angle_to(a)).abs() < 1e-12);
+        assert!(a.angle_to(b) <= std::f64::consts::PI + 1e-12);
+        assert!(Quat::IDENTITY.angle_to(Quat::IDENTITY) < 1e-12);
+    }
+
+    #[test]
+    fn transform_composition_and_inverse() {
+        let a = Transform::from_axis_angle(Vec3::UNIT_Z, 0.6, Vec3::new(1.0, 2.0, 0.5))
+            .expect("a");
+        let b = Transform::from_axis_angle(Vec3::UNIT_X, -0.3, Vec3::new(-0.5, 0.25, 1.0))
+            .expect("b");
+        let point = Vec3::new(0.2, -0.4, 0.7);
+        assert!(a
+            .compose(b)
+            .transform_point(point)
+            .distance(a.transform_point(b.transform_point(point)))
+            < 1e-12);
+        assert!(a
+            .inverse()
+            .transform_point(a.transform_point(point))
+            .distance(point)
+            < 1e-12);
+        assert!(a
+            .try_inverse()
+            .expect("invertible")
+            .transform_point(a.transform_point(point))
+            .distance(point)
+            < 1e-12);
+        assert!(a.transform_point(Vec3::ZERO).distance(a.translation) < 1e-12);
+    }
+
+    #[test]
+    fn pose_transform_round_trip() {
+        let pose = Pose::from_xyz_rpy(0.5, -1.0, 2.0, 0.2, -0.5, 1.1);
+        let transform = pose.to_transform();
+        let recovered = Pose::from_transform(transform);
+        assert!(recovered.position.distance(pose.position) < 1e-12);
+        assert!(recovered.orientation.angle_to(pose.orientation) < 1e-12);
+        let (position_error, angle_error) = pose.difference(recovered);
+        assert!(position_error < 1e-12 && angle_error < 1e-8);
+    }
+
+    #[test]
+    fn pose_interpolation_is_continuous() {
+        let a = Pose::from_xyz_rpy(0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
+        let b = Pose::from_xyz_rpy(1.0, 2.0, 3.0, 0.4, 0.5, 0.6);
+        assert_eq!(a.lerp(b, 0.0).position, a.position);
+        let middle = a.lerp(b, 0.5);
+        assert!((middle.position - Vec3::new(0.5, 1.0, 1.5)).norm() < 1e-12);
+        assert!(middle.orientation.angle_to(a.orientation) > 0.0);
+    }
+
+    #[test]
+    fn transform_finiteness() {
+        assert!(Transform::IDENTITY.is_finite());
+        let bad = Transform::new(Mat3::IDENTITY, Vec3::new(f64::NAN, 0.0, 0.0));
+        assert!(!bad.is_finite());
+        assert!(!Pose::new(
+            Vec3::ZERO,
+            Quat::new(f64::INFINITY, 0.0, 0.0, 0.0)
+        )
+        .is_finite());
     }
 }
