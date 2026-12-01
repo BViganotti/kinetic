@@ -8,5 +8,9 @@ pub mod error;
 pub mod geometry;
 pub mod math;
 pub mod robot;
+pub mod robots;
 
 pub use error::{ModelError, ModelResult};
+pub use geometry::{Aabb, Collider, Mesh, Shape};
+pub use math::{Mat3, Pose, Quat, Transform, Vec2, Vec3};
+pub use robot::{BaseKind, Joint, JointKind, Limits, Link, Robot, RobotBuilder};
