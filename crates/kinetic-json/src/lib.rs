@@ -5,7 +5,9 @@
 //! keys, and never allocates based on an untrusted length field.
 
 pub mod value;
+pub mod parse;
 pub mod write;
 
+pub use parse::{parse, parse_with, Limits, ParseError};
 pub use value::Json;
 pub use write::{to_string, to_writer, MAX_WRITE_DEPTH};
