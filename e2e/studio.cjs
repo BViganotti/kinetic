@@ -156,6 +156,22 @@ async function main() {
       const s = window.__kinetic;
       return s && s.goalMode === "joints" && s.goalQ && s.goalQ.length === 6;
     }, null, { timeout: 20_000 });
+    // Reach task through the task API/UI.
+    await page.click("#goal-pose-tab");
+    await page.fill("#goal-x", "0.35");
+    await page.fill("#goal-y", "0.15");
+    await page.fill("#goal-z", "1.15");
+    await page.click("#task-reach");
+    await page.waitForFunction(() => {
+      const s = window.__kinetic;
+      return s && s.result && s.result.kind === "reach" && !s.busy;
+    }, null, { timeout: 30_000 });
+    const taskResult = await page.evaluate(() => window.__kinetic.result);
+    assert(taskResult.success === true, `reach task failed: ${taskResult.message}`);
+    assert(taskResult.stages && taskResult.stages.every((stage) => stage.reached), "task stage failed");
+    assert(taskResult.validation && taskResult.validation.valid === true, "task trajectory invalid");
+    await page.screenshot({ path: path.join(artifacts, "studio-task.png") });
+
     // Switch to the mobile scene and plan it.
     await page.selectOption("#robot-select", "mobile");
     await page.waitForFunction(() => window.__kinetic && window.__kinetic.robot && window.__kinetic.robot.name === "mobile", null, { timeout: 20_000 });
