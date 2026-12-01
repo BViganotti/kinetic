@@ -1122,9 +1122,51 @@
     }
   }
 
+  async function importScene(file) {
+    try {
+      const text = await file.text();
+      const scene = JSON.parse(text);
+      const payload = await api("POST", "/api/scene", scene);
+      applyScenePayload(payload);
+      toast("scene imported", "ok");
+    } catch (error) {
+      toast(error.message, "error");
+      log(error.message, "error");
+    }
+  }
+
+  async function exportScene() {
+    try {
+      const response = await fetch("/api/export", {
+        headers: { "X-Kinetic-Token": TOKEN },
+      });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = `${(state.scene && state.scene.name) || "kinetic-scene"}.json`;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 2000);
+      log("scene exported", "ok");
+    } catch (error) {
+      toast(error.message, "error");
+      log(error.message, "error");
+    }
+  }
+
   function bindControls() {
     $("load-demo").addEventListener("click", () => loadDemo($("robot-select").value));
     $("robot-select").addEventListener("change", () => loadDemo($("robot-select").value));
+    $("import-scene").addEventListener("click", () => $("scene-file").click());
+    $("scene-file").addEventListener("change", (event) => {
+      const file = event.target.files && event.target.files[0];
+      if (file) importScene(file);
+      event.target.value = "";
+    });
+    $("export-scene").addEventListener("click", exportScene);
     $("reset-home").addEventListener("click", () => {
       if (!state.robot) return;
       state.scene.q = state.robot.home.slice();
