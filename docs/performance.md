@@ -10,15 +10,15 @@ Apple silicon macOS, Rust 1.99.1, release profile:
 
 | Workload | Median-ish cost from suite |
 |---|---:|
-| Arm FK | 0.50 µs/op |
-| Arm Jacobian | 0.47 µs/op |
-| IK | 19.4 ms per 200-target batch |
-| Empty-world collision check | 1.06 µs/op |
-| Three-obstacle collision check | 1.74 µs/op |
-| Scene JSON round-trip | 4.68 µs/op |
+| Arm FK | 0.44 µs/op |
+| Arm Jacobian | 1.03 µs/op |
+| IK | 20.3 ms per 200-target batch |
+| Empty-world collision check | 1.03 µs/op |
+| Three-obstacle collision check | 1.73 µs/op |
+| Scene JSON round-trip | 5.04 µs/op |
 | Time parameterization | 0.27 µs for a 2-point path |
-| PNG render 320×240 | 2.08 ms |
-| RRT* 2D world plan | 0.735 ms/plan, 30/30 success |
+| PNG render 320×240 | 3.05 ms |
+| RRT* 2D world plan | 1.19 ms/plan, 30/30 success |
 
 These numbers are intentionally modest and hardware-dependent. The suite is
 small enough to run on every development pass.
