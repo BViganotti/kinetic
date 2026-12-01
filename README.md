@@ -81,7 +81,8 @@ Acceptance gates include:
 - Playwright Studio flow covering edit → plan → validate → replan → snapshot →
   mobile scene.
 
-Recorded numbers are in [`bench/RESULTS.md`](bench/RESULTS.md) and
+Recorded numbers are in [`bench/RESULTS.md`](bench/RESULTS.md), measured
+coverage is in [`docs/coverage.md`](docs/coverage.md), and final status is in
 [`FINAL_REPORT.md`](FINAL_REPORT.md).
 
 ## Documentation
