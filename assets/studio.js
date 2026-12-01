@@ -906,7 +906,10 @@
         setBusy(false);
         setStatus("online", "badge-live");
         const result = snapshot.result;
-        if (result) handlePlanResult(result);
+        if (result) {
+          if (result.kind) handleTaskResult(result);
+          else handlePlanResult(result);
+        }
         state.jobId = null;
       } else if (snapshot.state === "failed") {
         setBusy(false);
@@ -965,6 +968,62 @@
     return points;
   }
 
+  async function startReachTask() {
+    if (state.busy) return;
+    if (state.goalMode !== "pose") {
+      toast("switch the goal to pose mode first", "error");
+      return;
+    }
+    setBusy(true);
+    setStatus("task running", "badge-busy");
+    state.result = null;
+    state.trajectory = null;
+    state.pathPoints = [];
+    try {
+      const payload = await api("POST", "/api/task/reach", {
+        scene: buildScene(),
+        target: goalPoseFromInputs(),
+      });
+      state.jobId = payload.job_id;
+      log(`task job ${payload.job_id} queued`);
+      pollJob();
+    } catch (error) {
+      setBusy(false);
+      setStatus("error", "badge-error");
+      toast(error.message, "error");
+      log(error.message, "error");
+    }
+  }
+
+  function handleTaskResult(result) {
+    state.result = result;
+    state.lastCheck = null;
+    if (result.success) {
+      setStatus("planned", "badge-live");
+      toast(`${result.kind} task complete`, "ok");
+      log(`${result.kind} task ok · ${result.stages ? result.stages.length : 0} stages`, "ok");
+    } else {
+      setStatus("failed", "badge-error");
+      toast(result.message || "task failed", "error");
+      log(result.message || "task failed", "error");
+    }
+    state.pathConfigs = result.path || [];
+    state.pathPoints = computePathPoints(state.pathConfigs);
+    state.trajectory = result.trajectory || null;
+    if (state.trajectory && state.trajectory.samples && state.trajectory.samples.length) {
+      const first = state.trajectory.samples[0];
+      const dof = state.trajectory.dof || state.robot.dof;
+      state.previewQ = first.slice(1, 1 + dof);
+      state.playTime = 0;
+      $("timeline").value = "0";
+      $("time-readout").textContent = "0.00s";
+    }
+    renderDiagnostics();
+    drawPlot();
+    state.dirty = true;
+    if (result.success) renderSnapshot();
+  }
+
   function renderDiagnostics() {
     const box = $("diagnostics");
     box.textContent = "";
@@ -974,6 +1033,42 @@
       p.className = "muted";
       p.textContent = "Load a scene and press Plan.";
       box.appendChild(p);
+      return;
+    }
+    if (result.kind) {
+      const taskRows = [
+        ["task", result.kind, result.success ? "good" : "bad"],
+        ["success", result.success ? "yes" : "no", result.success ? "good" : "bad"],
+        ["stages", result.stages ? result.stages.length : 0],
+      ];
+      if (result.stages) {
+        const reached = result.stages.filter((stage) => stage.reached).length;
+        taskRows.push(["reached", `${reached}/${result.stages.length}`, reached === result.stages.length ? "good" : "bad"]);
+      }
+      if (result.trajectory) {
+        taskRows.push(["duration", `${Number(result.trajectory.duration).toFixed(3)} s`]);
+        taskRows.push(["samples", result.trajectory.sample_count]);
+      }
+      if (result.validation) {
+        taskRows.push(["v ratio", Number(result.validation.max_velocity_ratio).toFixed(3), result.validation.valid ? "good" : "bad"]);
+        taskRows.push(["a ratio", Number(result.validation.max_acceleration_ratio).toFixed(3), result.validation.valid ? "good" : "bad"]);
+      }
+      for (const [key, value, cls] of taskRows) {
+        const line = document.createElement("div");
+        line.className = "kv" + (cls ? " " + cls : "");
+        const k = document.createElement("span");
+        k.textContent = key;
+        const v = document.createElement("span");
+        v.textContent = String(value);
+        line.append(k, v);
+        box.appendChild(line);
+      }
+      if (!result.success && result.message) {
+        const error = document.createElement("div");
+        error.className = "bad";
+        error.textContent = result.message;
+        box.appendChild(error);
+      }
       return;
     }
     const rows = [
@@ -1194,6 +1289,7 @@
     });
     $("plan-button").addEventListener("click", startPlan);
     $("snapshot").addEventListener("click", renderSnapshot);
+    $("task-reach").addEventListener("click", startReachTask);
     $("cancel-button").addEventListener("click", () => {
       state.jobId = null;
       state.busy = false;
