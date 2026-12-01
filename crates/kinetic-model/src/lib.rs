@@ -7,5 +7,6 @@
 pub mod error;
 pub mod geometry;
 pub mod math;
+pub mod robot;
 
 pub use error::{ModelError, ModelResult};
