@@ -1,0 +1,93 @@
+{
+  "name": "mobile-demo",
+  "robot": "mobile",
+  "q": [
+    0,
+    0,
+    0,
+    0.35,
+    -0.55,
+    0.2
+  ],
+  "obstacles": [
+    {
+      "name": "bench",
+      "shape": {
+        "kind": "box",
+        "half_extents": [
+          0.5,
+          0.35,
+          0.25
+        ]
+      },
+      "pose": {
+        "position": [
+          2.4,
+          1.4,
+          0.25
+        ],
+        "orientation": [
+          1,
+          0,
+          0,
+          0
+        ]
+      },
+      "velocity": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "name": "cart",
+      "shape": {
+        "kind": "capsule",
+        "radius": 0.2,
+        "half_height": 0.3
+      },
+      "pose": {
+        "position": [
+          0.8,
+          -1.2,
+          0.5
+        ],
+        "orientation": [
+          1,
+          0,
+          0,
+          0
+        ]
+      },
+      "velocity": [
+        0,
+        0.2,
+        0
+      ]
+    }
+  ],
+  "planner": {
+    "kind": "rrt_star",
+    "seed": 7,
+    "max_iterations": 12000,
+    "max_nodes": 8000,
+    "step_size": 0.35,
+    "goal_bias": 0.15,
+    "goal_connect_radius": 0.8,
+    "samples": 900,
+    "neighbors": 10,
+    "rewire_radius": 0.7,
+    "extra_iterations": 120,
+    "smooth_iterations": 300,
+    "velocity_fraction": 0.7,
+    "acceleration_fraction": 0.5
+  },
+  "goal_q": [
+    1.4,
+    0.8,
+    0.7,
+    0.2,
+    -0.5,
+    0.2
+  ]
+}
