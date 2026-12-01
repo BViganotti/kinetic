@@ -10,3 +10,5 @@
 *.profdata
 node_modules/
 test-results/
+
+e2e/artifacts/

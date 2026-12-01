@@ -156,6 +156,18 @@ async function main() {
       const s = window.__kinetic;
       return s && s.goalMode === "joints" && s.goalQ && s.goalQ.length === 6;
     }, null, { timeout: 20_000 });
+    // Switch to the mobile scene and plan it.
+    await page.selectOption("#robot-select", "mobile");
+    await page.waitForFunction(() => window.__kinetic && window.__kinetic.robot && window.__kinetic.robot.name === "mobile", null, { timeout: 20_000 });
+    await page.waitForFunction(() => !window.__kinetic.busy, null, { timeout: 20_000 });
+    await page.click("#plan-button");
+    await page.waitForFunction(() => window.__kinetic && window.__kinetic.result && !window.__kinetic.busy, null, { timeout: 45_000 });
+    const mobileResult = await page.evaluate(() => window.__kinetic.result);
+    assert(mobileResult.success === true, `mobile plan failed: ${mobileResult.message}`);
+    assert(mobileResult.path_valid === true, "mobile path is not collision-free");
+    assert(mobileResult.validation && mobileResult.validation.valid === true, "mobile trajectory invalid");
+    await page.screenshot({ path: path.join(artifacts, "studio-mobile.png") });
+
     assert(consoleErrors.length === 0, `console errors: ${consoleErrors.join("; ")}`);
     await page.screenshot({ path: path.join(artifacts, "studio-final.png") });
     console.log("Playwright Studio flow passed");
