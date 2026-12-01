@@ -190,7 +190,8 @@ h2 { font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: 
   gap: 10px;
 }
 
-.group.grow { flex: 1; min-height: 160px; }
+.group.grow { flex: 1 1 auto; min-height: 160px; }
+.panel-right .group.grow { flex: 0 0 auto; min-height: 0; }
 
 .row { display: flex; gap: 7px; flex-wrap: wrap; }
 .row > button { flex: 1; min-width: 64px; }
@@ -359,6 +360,8 @@ h2 { font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: 
 }
 
 .diagnostics {
+  max-height: 220px;
+  overflow-y: auto;
   font-family: var(--mono);
   font-size: 10.5px;
   color: var(--muted);
