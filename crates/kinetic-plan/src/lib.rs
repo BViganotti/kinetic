@@ -2,11 +2,13 @@
 
 pub mod error;
 pub mod planner;
+pub mod grid;
 pub mod rrt;
 pub mod rrt_star;
 pub mod space;
 
 pub use error::PlanError;
+pub use grid::GridSpace;
 pub use planner::{path_length, PlanResult, PlanStats};
 pub use rrt::{plan as plan_rrt, RrtOptions};
 pub use rrt_star::{plan as plan_rrt_star, RrtStarOptions};
