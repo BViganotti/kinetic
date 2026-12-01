@@ -11,6 +11,10 @@
 | [security.md](security.md) | Loopback token model, limits and panic policy |
 | [performance.md](performance.md) | Recorded benchmarks, complexity and memory bounds |
 | [robots.md](robots.md) | Built-in arm and mobile-base kinematic descriptions |
+| [compatibility.md](compatibility.md) | Toolchain, platform and browser support |
+| [coverage.md](coverage.md) | LLVM coverage results and methodology |
+| [faq.md](faq.md) | Common planning, collision and product questions |
+| [glossary.md](glossary.md) | Workspace terminology |
 | [commit-log.md](commit-log.md) | Development slice map and what each stage added |
 
 Externally visible gaps are in [`../LIMITATIONS.md`](../LIMITATIONS.md). Measured
