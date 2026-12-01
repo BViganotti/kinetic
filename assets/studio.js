@@ -267,8 +267,8 @@
     const project = makeProjector();
     drawGrid(project, width, height);
     const primitives = [];
-    if (state.obstacles) {
-      for (const obstacle of state.obstacles) {
+    if (state.scene && Array.isArray(state.scene.obstacles)) {
+      for (const obstacle of state.scene.obstacles) {
         collectObstacle(obstacle, project, primitives);
       }
     }
@@ -376,31 +376,35 @@
       });
     } else if (shape.kind === "box") {
       const h = shape.half_extents;
-      const corners = [];
-      for (let sx = -1; sx <= 1; sx += 2) {
-        for (let sy = -1; sy <= 1; sy += 2) {
-          for (let sz = -1; sz <= 1; sz += 2) {
-            const p = point(T, [sx * h[0], sy * h[1], sz * h[2]]);
-            const s = project(p);
-            if (!s) return;
-            corners.push({ p, s, key: `${sx}${sy}${sz}` });
-          }
-        }
-      }
+      const signs = [
+        [-1, -1, -1], [-1, -1, 1], [-1, 1, -1], [-1, 1, 1],
+        [1, -1, -1], [1, -1, 1], [1, 1, -1], [1, 1, 1],
+      ];
+      const corners = signs.map(([sx, sy, sz]) => {
+        const local = [sx * h[0], sy * h[1], sz * h[2]];
+        return { p: local, s: project(point(T, local)) };
+      });
+      if (corners.some((corner) => !corner.s)) return;
       const center = project(T.t);
       if (!center) return;
       const faces = [
-        [0, 1, 3, 2], [4, 6, 7, 5], [0, 4, 5, 1], [2, 3, 7, 6], [0, 2, 6, 4], [1, 5, 7, 3],
+        [0, 2, 6, 4], [1, 5, 7, 3], [0, 4, 5, 1],
+        [2, 3, 7, 6], [0, 1, 3, 2], [4, 6, 7, 5],
       ];
       primitives.push({
         depth: center.depth,
         draw: () => {
-          for (const face of faces) {
+          const sorted = faces
+            .map((face) => ({
+              face,
+              depth: face.reduce((acc, i) => acc + corners[i].s.depth, 0) / 4,
+            }))
+            .sort((a, b) => b.depth - a.depth);
+          for (const { face, depth } of sorted) {
             const pts = face.map((i) => corners[i].s);
-            const avg = face.reduce((acc, i) => acc + corners[i].s.depth, 0) / 4;
-            ctx.fillStyle = rgba(shade(color, 0.7 + Math.min(0.5, avg * 0.04)), alpha * 0.55);
-            ctx.strokeStyle = rgba(shade(color, 1.15), alpha * 0.9);
-            ctx.lineWidth = 1.2;
+            ctx.fillStyle = rgba(shade(color, 0.65 + Math.min(0.6, depth * 0.06)), alpha * 0.42);
+            ctx.strokeStyle = rgba(shade(color, 1.15), alpha * 0.85);
+            ctx.lineWidth = 1.1;
             ctx.beginPath();
             ctx.moveTo(pts[0].x, pts[0].y);
             for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
@@ -587,7 +591,13 @@
 
   /* --------------------------------------------------------------- scene */
   function jointLabel(name) {
-    return name.replace(/_/g, " ");
+    return String(name || "").replace(/_/g, " ");
+  }
+
+  function jointNameForQ(index) {
+    if (!state.robot) return `q${index}`;
+    const joint = state.robot.joints.find((item) => item.q_index === index);
+    return joint ? joint.name : `q${index}`;
   }
 
   function buildJointSliders(container, values, onChange, compact) {
@@ -602,7 +612,7 @@
       head.className = "joint-head";
       const name = document.createElement("span");
       name.className = "name";
-      name.textContent = `q${index} · ${jointLabel(limit.name || "")}`;
+      name.textContent = `${jointNameForQ(index)} · q${index}`;
       const value = document.createElement("span");
       value.className = "value";
       value.textContent = Number(values[index] || 0).toFixed(3);
@@ -806,7 +816,7 @@
         const payload = await api("POST", "/api/check", { q: state.viewQ, scene: buildScene() });
         state.lastCheck = payload.report;
         $("clearance-readout").textContent = payload.report.min_clearance == null
-          ? "clearance —"
+          ? (payload.report.colliding ? "clearance 0.000m" : "clearance clear")
           : `clearance ${Number(payload.report.min_clearance).toFixed(3)}m`;
         state.dirty = true;
       } catch (error) {
@@ -1217,5 +1227,6 @@
     log("studio ready", "ok");
   }
 
+  window.__kinetic = state;
   init();
 })();
